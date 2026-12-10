@@ -24,6 +24,9 @@ export const MEDIA_BUCKET = 'medikon-media';
 /** Shared state row: public.clinic_state with id = 'main'. */
 export const CLINIC_STATE_ID = 'main';
 
+/** Last Supabase write error message (English, technical) for diagnostics. */
+export let lastCloudError: string | null = null;
+
 export const supabase: SupabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
@@ -37,13 +40,13 @@ export interface ClinicStateRow {
 
 export type CloudStatus = 'checking' | 'connected' | 'local' | 'saving' | 'error';
 
-/** Uzbek label for each cloud status — used in the Admin Portal badge. */
+/** Uzbek label for each cloud status — used in the Admin Portal badge/header. */
 export const CLOUD_STATUS_LABEL: Record<CloudStatus, string> = {
   checking: 'Bulut baza tekshirilmoqda…',
-  connected: 'Supabase bulut bazasi ulangan',
+  connected: "Supabase'ga saqlandi ✓",
   local: 'Mahalliy saqlash ishlayapti (bulut mavjud emas)',
   saving: 'Bulutga saqlanmoqda…',
-  error: 'Bulut aloqasi vaqtincha uzildi',
+  error: "Supabase'ga saqlanmadi — qayta urinib ko‘ring",
 };
 
 let statusListeners = new Set<(s: CloudStatus) => void>();
@@ -74,25 +77,53 @@ export async function fetchClinicState(): Promise<ClinicStateRow | null> {
     .select('id, data, admin_pin, updated_at')
     .eq('id', CLINIC_STATE_ID)
     .maybeSingle();
-  if (error || !data) return null;
+  if (error || !data) {
+    if (error) lastCloudError = error.message;
+    return null;
+  }
+  lastCloudError = null;
   return data as ClinicStateRow;
 }
 
-/** Write the full shared state (data + synced admin PIN) to the cloud. */
+/**
+ * Write the exact next state to Supabase (upsert on id = 'main').
+ *
+ * Part 14: callers MUST pass the freshly computed nextState object — never
+ * stale React state read back from a hook. Returns { ok, error } so the
+ * Admin Portal can show the exact Uzbek error when Supabase rejects a
+ * write instead of failing silently.
+ */
+export async function saveClinicStateToSupabase(
+  nextState: Record<string, unknown>,
+  currentPin: string,
+): Promise<{ ok: boolean; error: string | null }> {
+  const { error } = await supabase
+    .from('clinic_state')
+    .upsert(
+      {
+        id: CLINIC_STATE_ID,
+        data: nextState,
+        admin_pin: currentPin,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'id' },
+    )
+    .select();
+  if (error) {
+    lastCloudError = error.message;
+    return { ok: false, error: error.message };
+  }
+  lastCloudError = null;
+  return { ok: true, error: null };
+}
+
+/** Back-compat boolean wrapper (used for the first-run seed). */
 export async function saveClinicState(
   data: Record<string, unknown>,
   adminPin: string,
 ): Promise<boolean> {
-  const { error } = await supabase.from('clinic_state').upsert(
-    {
-      id: CLINIC_STATE_ID,
-      data,
-      admin_pin: adminPin,
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: 'id' },
-  );
-  return !error;
+  const result = await saveClinicStateToSupabase(data, adminPin);
+  return result.ok;
 }
 
 /**

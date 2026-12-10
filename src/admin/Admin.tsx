@@ -719,10 +719,11 @@ function RequestsTab() {
 }
 
 function SettingsTab() {
-  const { data, saveSettings, resetAll, cloudStatus } = useApp();
+  const { data, saveSettings, resetAll, cloudStatus, cloudError, forceSync } = useApp();
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [msg, setMsg] = useState('');
+  const [syncing, setSyncing] = useState(false);
 
   const savePin = () => {
     if (current !== data.settings.adminPin) return setMsg('Joriy PIN noto‘g‘ri.');
@@ -734,6 +735,18 @@ function SettingsTab() {
   };
 
   const connected = cloudStatus === 'connected' || cloudStatus === 'saving';
+
+  const forceSave = async () => {
+    setSyncing(true);
+    setMsg('');
+    const ok = await forceSync();
+    setSyncing(false);
+    setMsg(
+      ok
+        ? "Supabase'ga saqlandi ✓ Barcha o‘zgarishlar barcha qurilmalarda yangilandi."
+        : 'Saqlash muvaffaqiyatsiz tugadi. Internet aloqasini tekshirib, qayta urinib ko‘ring.',
+    );
+  };
 
   return (
     <div className="space-y-3">
@@ -760,6 +773,19 @@ function SettingsTab() {
           Supabase bulut bazasiga saqlanadi va barcha qurilmalarda avtomatik yangilanadi.
           {SUPABASE_CONFIGURED ? '' : ' Hozircha mahalliy saqlash ishlayapti.'}
         </p>
+        {cloudError && (
+          <div className="mt-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-[12.5px] font-semibold text-red-500">
+            {cloudError}
+          </div>
+        )}
+        <button
+          onClick={() => void forceSave()}
+          disabled={syncing || cloudStatus === 'saving'}
+          className="btn-primary mt-3 !py-2.5 !text-[13.5px] disabled:opacity-60"
+        >
+          <RefreshCw size={14} className={syncing ? 'animate-spin' : ''} />{' '}
+          {syncing ? 'Bulutga saqlanmoqda…' : 'Barcha o‘zgarishlarni bulutga saqlash'}
+        </button>
       </GlassCard>
 
       <GlassCard className="p-4">
@@ -797,7 +823,14 @@ function SettingsTab() {
 export default function Admin() {
   const [auth, setAuth] = useState(() => sessionStorage.getItem(SESSION_KEY) === '1');
   const [tab, setTab] = useState<Tab>('shifokorlar');
-  const { data, cloudStatus } = useApp();
+  const { data, cloudStatus, cloudError, forceSync } = useApp();
+  const [headerSyncing, setHeaderSyncing] = useState(false);
+
+  const headerForceSave = async () => {
+    setHeaderSyncing(true);
+    await forceSync();
+    setHeaderSyncing(false);
+  };
 
   if (!auth) return <PinGate onUnlock={() => setAuth(true)} />;
 
@@ -832,7 +865,18 @@ export default function Admin() {
               />
               {CLOUD_STATUS_LABEL[cloudStatus]}
             </span>
+            <button
+              onClick={() => void headerForceSave()}
+              disabled={headerSyncing || cloudStatus === 'saving'}
+              className="inline-flex items-center gap-1.5 rounded-full border border-brand/15 bg-white/70 px-2.5 py-1 text-[12px] font-bold text-brand disabled:opacity-60"
+            >
+              <RefreshCw size={11} className={headerSyncing ? 'animate-spin' : ''} />{' '}
+              {headerSyncing ? 'Bulutga saqlanmoqda…' : 'Bulutga saqlash'}
+            </button>
           </div>
+          {cloudError && (
+            <div className="mt-1.5 text-[12.5px] font-semibold text-red-500">{cloudError}</div>
+          )}
           <h1 className="mt-2 text-[26px] font-extrabold tracking-tight text-slate-900">Boshqaruv paneli</h1>
           <p className="text-[12.5px] text-slate-500">
             O‘zgarishlar darhol saqlanadi va saytda ko‘rinadi.
