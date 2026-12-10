@@ -41,6 +41,7 @@ import {
 import { Field, ImageUpload, TextInput } from './fields';
 import { applyCustomFont, clearCustomFont, readFontFile, saveCustomFont } from '../utils/font';
 import { DEFAULT_BODY_MODEL_URL, PROCEDURAL_MODEL } from '../utils/modelSource';
+import { CLOUD_STATUS_LABEL, SUPABASE_CONFIGURED } from '../lib/supabase';
 
 const SESSION_KEY = 'medikon:admin:auth';
 
@@ -718,7 +719,7 @@ function RequestsTab() {
 }
 
 function SettingsTab() {
-  const { data, saveSettings, resetAll } = useApp();
+  const { data, saveSettings, resetAll, cloudStatus } = useApp();
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [msg, setMsg] = useState('');
@@ -729,11 +730,38 @@ function SettingsTab() {
     saveSettings({ adminPin: next });
     setCurrent('');
     setNext('');
-    setMsg('PIN kod yangilandi.');
+    setMsg('PIN kod yangilandi va barcha qurilmalarga yuborildi.');
   };
+
+  const connected = cloudStatus === 'connected' || cloudStatus === 'saving';
 
   return (
     <div className="space-y-3">
+      <GlassCard className="p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="text-[15px] font-extrabold text-slate-900">Bulut sinxronizatsiyasi</div>
+          <span
+            className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[12.5px] font-bold"
+            style={{
+              color: connected ? '#009C77' : '#64748B',
+              borderColor: connected ? 'rgba(0,156,119,0.35)' : 'rgba(0,66,154,0.15)',
+              background: connected ? 'rgba(0,156,119,0.08)' : 'rgba(255,255,255,0.7)',
+            }}
+          >
+            <span
+              className="h-2 w-2 rounded-full"
+              style={{ background: connected ? '#009C77' : '#94A3B8' }}
+            />
+            {CLOUD_STATUS_LABEL[cloudStatus]}
+          </span>
+        </div>
+        <p className="mt-2 text-[12.5px] leading-relaxed text-slate-500">
+          Barcha o‘zgarishlar (shifokor holatlari, narxlar, tahlillar, palatalar, rasmlar va PIN kod)
+          Supabase bulut bazasiga saqlanadi va barcha qurilmalarda avtomatik yangilanadi.
+          {SUPABASE_CONFIGURED ? '' : ' Hozircha mahalliy saqlash ishlayapti.'}
+        </p>
+      </GlassCard>
+
       <GlassCard className="p-4">
         <div className="text-[15px] font-extrabold text-slate-900">Maxfiy PIN kodni o‘zgartirish</div>
         <div className="mt-3 space-y-3">
@@ -769,7 +797,7 @@ function SettingsTab() {
 export default function Admin() {
   const [auth, setAuth] = useState(() => sessionStorage.getItem(SESSION_KEY) === '1');
   const [tab, setTab] = useState<Tab>('shifokorlar');
-  const { data } = useApp();
+  const { data, cloudStatus } = useApp();
 
   if (!auth) return <PinGate onUnlock={() => setAuth(true)} />;
 
@@ -777,8 +805,33 @@ export default function Admin() {
     <div className="section-pad py-6">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-brand/10 bg-white/70 px-2.5 py-1 text-[12px] font-bold uppercase tracking-wider text-brand">
-            <LayoutDashboard size={11} /> No-code boshqaruv
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-brand/10 bg-white/70 px-2.5 py-1 text-[12px] font-bold uppercase tracking-wider text-brand">
+              <LayoutDashboard size={11} /> No-code boshqaruv
+            </div>
+            <span
+              className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-bold"
+              style={{
+                color: cloudStatus === 'connected' || cloudStatus === 'saving' ? '#009C77' : '#64748B',
+                borderColor:
+                  cloudStatus === 'connected' || cloudStatus === 'saving'
+                    ? 'rgba(0,156,119,0.35)'
+                    : 'rgba(0,66,154,0.15)',
+                background:
+                  cloudStatus === 'connected' || cloudStatus === 'saving'
+                    ? 'rgba(0,156,119,0.08)'
+                    : 'rgba(255,255,255,0.7)',
+              }}
+            >
+              <span
+                className="h-1.5 w-1.5 rounded-full"
+                style={{
+                  background:
+                    cloudStatus === 'connected' || cloudStatus === 'saving' ? '#009C77' : '#94A3B8',
+                }}
+              />
+              {CLOUD_STATUS_LABEL[cloudStatus]}
+            </span>
           </div>
           <h1 className="mt-2 text-[26px] font-extrabold tracking-tight text-slate-900">Boshqaruv paneli</h1>
           <p className="text-[12.5px] text-slate-500">

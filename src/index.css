@@ -558,3 +558,28 @@ h4,
     scroll-behavior: auto !important;
   }
 }
+
+/* Part 13: Uzbek cloud-sync toast (created by AppContext `toast()`) */
+.medikon-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 22px;
+  transform: translate(-50%, 16px);
+  z-index: 9999;
+  max-width: min(92vw, 420px);
+  padding: 11px 18px;
+  border-radius: 999px;
+  background: #00429A;
+  color: #FFFFFF;
+  font-size: 13.5px;
+  font-weight: 700;
+  text-align: center;
+  box-shadow: 0 14px 34px rgba(0, 66, 154, 0.35);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+.medikon-toast.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}

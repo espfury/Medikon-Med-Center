@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type {
   AppData,
@@ -15,10 +15,24 @@ import type {
 import { defaultData } from '../data/defaultData';
 import { migrateBodyLink } from '../utils/modelSource';
 import { resolveTabLogo, syncBrandTab } from '../utils/favicon';
+import {
+  fetchClinicState,
+  saveClinicState,
+  setCloudStatus,
+  subscribeCloudStatus,
+  supabase,
+  CLINIC_STATE_ID,
+  type CloudStatus,
+} from '../lib/supabase';
 
 const STORAGE_KEY = 'medikon:data:v1';
 
-/** Thin persistence layer. Swap these two functions for a Supabase/Firebase client later. */
+/**
+ * Persistence layer: localStorage is the instant/offline copy,
+ * Supabase `clinic_state` (id = 'main') is the shared cloud copy.
+ * Local data always loads first so the site renders immediately;
+ * the cloud row then replaces it when it holds saved content.
+ */
 export const storageService = {
   load(): AppData | null {
     try {
@@ -39,6 +53,24 @@ export const storageService = {
     localStorage.removeItem(STORAGE_KEY);
   },
 };
+
+/** Small Uzbek toast confirmation shown after cloud saves. */
+let toastEl: HTMLDivElement | null = null;
+let toastTimer: number | null = null;
+
+export function toast(message: string) {
+  if (typeof document === 'undefined') return;
+  if (!toastEl) {
+    toastEl = document.createElement('div');
+    toastEl.className = 'medikon-toast';
+    toastEl.setAttribute('role', 'status');
+    document.body.appendChild(toastEl);
+  }
+  toastEl.textContent = message;
+  toastEl.classList.add('show');
+  if (toastTimer) window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => toastEl?.classList.remove('show'), 3200);
+}
 
 function merge(loaded: AppData | null): AppData {
   if (!loaded) return structuredClone(defaultData);
@@ -76,16 +108,174 @@ interface AppContextValue {
   saveSettings: (patch: Partial<Settings>) => void;
   updateAssets: (patch: Partial<MediaAssets>) => void;
   resetAll: () => void;
+  /** Cloud sync state for the Admin Portal badge (Uzbek labels). */
+  cloudStatus: CloudStatus;
+  /** True once the initial cloud fetch finished (or failed gracefully). */
+  cloudReady: boolean;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<AppData>(() => merge(storageService.load()));
+  const [cloudStatus, setCloudStatusState] = useState<CloudStatus>('checking');
+  const [cloudReady, setCloudReady] = useState(false);
 
+  // Keep refs to the latest state for the sync timers/subscriptions.
+  const dataRef = useRef(data);
+  dataRef.current = data;
+  const hydratedRef = useRef(false);
+  const applyingRemoteRef = useRef(false);
+  /** JSON of the last state we know the cloud holds (echo suppression). */
+  const lastSyncedRef = useRef<string>('');
+  /** JSON snapshot currently being written, for race-safe echo checks. */
+  const lastSentRef = useRef<string>('');
+  const saveTimerRef = useRef<number | null>(null);
+  const toastShownRef = useRef(false);
+
+  useEffect(() => {
+    const unsubscribe = subscribeCloudStatus((s) => setCloudStatusState(s));
+    return unsubscribe;
+  }, []);
+
+  /** Instant local backup: every change is cached on this device at once. */
   useEffect(() => {
     storageService.save(data);
   }, [data]);
+
+  /**
+   * Initial cloud load + real-time multi-device subscription.
+   * - Row has saved content → hydrate the whole app from Supabase.
+   * - Row data is {} (first run) → seed Supabase with the default dataset
+   *   (or with the local copy if this device already has edits).
+   * - Cloud unreachable → keep the local copy and work offline.
+   */
+  useEffect(() => {
+    let cancelled = false;
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+
+    void (async () => {
+      const row = await fetchClinicState();
+      if (cancelled) return;
+
+      if (!row) {
+        hydratedRef.current = true;
+        setCloudReady(true);
+        setCloudStatus('local');
+        return;
+      }
+
+      const remoteData = row.data as Partial<AppData> | null;
+      const hasContent =
+        remoteData != null &&
+        typeof remoteData === 'object' &&
+        Object.keys(remoteData).length > 0;
+
+      if (hasContent) {
+        const remote = merge(remoteData as AppData);
+        // The admin_pin column is authoritative for the PIN.
+        if (row.admin_pin) remote.settings = { ...remote.settings, adminPin: row.admin_pin };
+        applyingRemoteRef.current = true;
+        setData(remote);
+        storageService.save(remote);
+        lastSyncedRef.current = JSON.stringify(remote);
+        window.setTimeout(() => {
+          applyingRemoteRef.current = false;
+        }, 0);
+      } else {
+        // First run: publish this device's current state as the baseline.
+        const seed = dataRef.current;
+        const ok = await saveClinicState(
+          seed as unknown as Record<string, unknown>,
+          row.admin_pin || seed.settings.adminPin,
+        );
+        if (ok) lastSyncedRef.current = JSON.stringify(seed);
+      }
+
+      hydratedRef.current = true;
+      setCloudReady(true);
+      setCloudStatus('connected');
+
+      // Real-time: updates from other devices re-render this one instantly.
+      channel = supabase
+        .channel('medikon-clinic-state')
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'clinic_state', filter: `id=eq.${CLINIC_STATE_ID}` },
+          (payload) => {
+            const next = payload.new as { data?: Partial<AppData>; admin_pin?: string | null };
+            if (!next || !next.data || Object.keys(next.data).length === 0) return;
+            const incoming = merge(next.data as AppData);
+            if (next.admin_pin) {
+              incoming.settings = { ...incoming.settings, adminPin: next.admin_pin };
+            }
+            const incomingJson = JSON.stringify(incoming);
+            if (incomingJson === lastSyncedRef.current) return; // our own echo
+            if (incomingJson === lastSentRef.current) return; // echo of in-flight save
+            if (incomingJson === JSON.stringify(dataRef.current)) return;
+            applyingRemoteRef.current = true;
+            setData(incoming);
+            storageService.save(incoming);
+            lastSyncedRef.current = incomingJson;
+            window.setTimeout(() => {
+              applyingRemoteRef.current = false;
+            }, 0);
+          },
+        )
+        .subscribe((status) => {
+          if (status === 'SUBSCRIBED') setCloudStatus('connected');
+        });
+    })();
+
+    return () => {
+      cancelled = true;
+      if (channel) void supabase.removeChannel(channel);
+    };
+  }, []);
+
+  /** Debounced cloud write: every local edit goes to Supabase shortly after. */
+  useEffect(() => {
+    if (!hydratedRef.current || applyingRemoteRef.current) return;
+    const snapshot = JSON.stringify(data);
+    if (snapshot === lastSyncedRef.current) return;
+    if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = window.setTimeout(() => {
+      void (async () => {
+        setCloudStatus('saving');
+        const sentJson = JSON.stringify(dataRef.current);
+        lastSentRef.current = sentJson;
+        const ok = await saveClinicState(
+          dataRef.current as unknown as Record<string, unknown>,
+          dataRef.current.settings.adminPin,
+        );
+        if (ok) {
+          lastSyncedRef.current = sentJson;
+          setCloudStatus('connected');
+        } else {
+          setCloudStatus('error');
+        }
+      })();
+    }, 600);
+    return () => {
+      if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+    };
+  }, [data]);
+
+  /**
+   * One-tap doctor status buttons and PIN saves confirm the cloud write.
+   * (One calm toast per editing burst; nothing shows for visitor edits.)
+   */
+  useEffect(() => {
+    if (cloudStatus !== 'connected' || !cloudReady) return;
+    if (!toastShownRef.current) {
+      toastShownRef.current = true;
+      return;
+    }
+    const id = window.setTimeout(() => {
+      toast('Saqlandi va barcha qurilmalarda yangilandi');
+    }, 900);
+    return () => window.clearTimeout(id);
+  }, [cloudStatus, cloudReady, data.settings.adminPin, data.doctors]);
 
   /** Browser tab favicon + title follow the Admin Portal logo. */
   useEffect(() => {
@@ -236,9 +426,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
       saveSettings,
       updateAssets,
       resetAll,
+      cloudStatus,
+      cloudReady,
     }),
     [
       data,
+      cloudStatus,
+      cloudReady,
       updateClinic,
       saveDoctor,
       deleteDoctor,

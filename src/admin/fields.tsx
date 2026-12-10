@@ -1,6 +1,7 @@
-import { useRef } from 'react';
-import { ImagePlus, Link2, Upload } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { ImagePlus, Link2, Loader2, Upload } from 'lucide-react';
 import { Toggle } from '../components/ui';
+import { uploadMediaImage } from '../lib/supabase';
 
 export function Field({
   label,
@@ -103,7 +104,11 @@ export function SwitchRow({
   );
 }
 
-/** Image upload: local file → base64 (max 1.4 MB) or external URL. */
+/**
+ * Image upload: local file → Supabase Storage `medikon-media` public URL
+ * (graceful fallback: base64 data URL, max 1.4 MB, when the cloud bucket
+ * is unreachable) or an external URL pasted by the admin.
+ */
 export function ImageUpload({
   label,
   value,
@@ -120,16 +125,32 @@ export function ImageUpload({
   fit?: 'cover' | 'contain';
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
+  const [noteMsg, setNoteMsg] = useState('');
 
-  const pick = (file: File | undefined) => {
+  const pick = async (file: File | undefined) => {
     if (!file) return;
-    if (file.size > 1_400_000) {
-      alert('Fayl hajmi juda katta. Iltimos, 1.4 MB dan kichik rasm tanlang.');
-      return;
+    setUploading(true);
+    setNoteMsg('');
+    try {
+      const url = await uploadMediaImage(file);
+      onChange(url);
+      setNoteMsg('Rasm bulutga yuklandi va barcha qurilmalarga sinxronlanadi.');
+    } catch {
+      // Graceful fallback: keep the image working locally as base64.
+      if (file.size > 1_400_000) {
+        setNoteMsg('Bulutga yuklab bo‘lmadi va fayl hajmi juda katta. Kichikroq rasm tanlang.');
+      } else {
+        const reader = new FileReader();
+        reader.onload = () => {
+          onChange(String(reader.result));
+          setNoteMsg('Bulut vaqtincha mavjud emas — rasm ushbu qurilmada saqlandi.');
+        };
+        reader.readAsDataURL(file);
+      }
+    } finally {
+      setUploading(false);
     }
-    const reader = new FileReader();
-    reader.onload = () => onChange(String(reader.result));
-    reader.readAsDataURL(file);
   };
 
   return (
@@ -153,7 +174,8 @@ export function ImageUpload({
             onClick={() => fileRef.current?.click()}
             className="inline-flex items-center gap-1.5 rounded-xl border border-brand/15 bg-white px-2.5 py-1.5 text-[12.5px] font-bold text-brand"
           >
-            <Upload size={12} /> Fayl yuklash
+            {uploading ? <Loader2 size={12} className="animate-spin" /> : <Upload size={12} />}
+            {uploading ? 'Bulutga yuklanmoqda…' : 'Fayl yuklash'}
           </button>
           <div className="relative">
             <Link2 size={12} className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -166,6 +188,7 @@ export function ImageUpload({
           </div>
         </div>
       </div>
+      {noteMsg && <div className="mt-1 text-[12px] font-semibold text-teal">{noteMsg}</div>}
       {value.startsWith('data:') && (
         <button
           type="button"
@@ -181,7 +204,10 @@ export function ImageUpload({
         type="file"
         accept="image/*"
         className="hidden"
-        onChange={(e) => pick(e.target.files?.[0])}
+        onChange={(e) => {
+          void pick(e.target.files?.[0]);
+          e.target.value = '';
+        }}
       />
     </div>
   );
