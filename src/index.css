@@ -1,0 +1,560 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ---------------------------------------------------------------
+   Fonts
+   Primary UI font: the clinic's own .ttf (MedikonCustomFont).
+   The file is registered at runtime with the FontFace API from
+   /public/fonts/custom-font.ttf or from an upload in Boshqaruv
+   paneli → Media va 3D → Brend shrifti. The family below is the
+   local-install fallback; the stack then uses Plus Jakarta Sans →
+   Inter → Helvetica, so text stays readable before the font loads.
+   Display headings keep the wide DrukWide face when it is installed.
+----------------------------------------------------------------*/
+@font-face {
+  font-family: 'MedikonCustomFont';
+  src: local('MedikonCustomFont'), local('Medikon Custom Font');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'DrukWide';
+  src: local('DrukWide Bold'), local('Druk Wide Bold'), local('DrukWide-Bold');
+  font-weight: 700 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+  --brand: #00429a;
+  --teal: #009c77;
+  --font-custom: 'MedikonCustomFont';
+  --font-display: 'DrukWide', 'MedikonCustomFont', 'Archivo Black', 'Plus Jakarta Sans',
+    'Inter', Helvetica, Arial, sans-serif;
+  --font-body: 'MedikonCustomFont', 'Plus Jakarta Sans', 'Inter', Helvetica, 'Helvetica Neue',
+    Arial, sans-serif;
+  --surface: #f8fafc;
+  --page-gradient: linear-gradient(155deg, #ffffff 0%, #f2f7ff 52%, #ecfbf6 100%);
+}
+
+.dark {
+  color-scheme: dark;
+  --surface: #0a1220;
+  --page-gradient: linear-gradient(155deg, #060b14 0%, #091528 55%, #071a17 100%);
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+html {
+  background: #ffffff;
+}
+
+html.dark {
+  background: #060b14;
+}
+
+body {
+  margin: 0;
+  background: var(--page-gradient);
+  background-attachment: fixed;
+  color: #0b1728;
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+  transition: color 0.3s ease, background-color 0.3s ease;
+}
+
+.dark body {
+  color: #e7eef9;
+}
+
+h1,
+h2,
+h3,
+h4,
+.display {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+@layer base {
+  p,
+  li,
+  dd,
+  input,
+  textarea,
+  select {
+    font-family: var(--font-body);
+  }
+}
+
+@layer components {
+  .glass {
+    background: rgba(255, 255, 255, 0.72);
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    border: 1px solid rgba(0, 66, 154, 0.12);
+    box-shadow: 0 8px 32px rgba(0, 66, 154, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    transition: background-color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+  }
+  .glass-strong {
+    background: rgba(255, 255, 255, 0.88);
+    backdrop-filter: blur(28px) saturate(180%);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    border: 1px solid rgba(0, 66, 154, 0.12);
+    box-shadow: 0 18px 60px rgba(0, 66, 154, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    transition: background-color 0.3s ease, border-color 0.3s ease;
+  }
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-2xl bg-brand px-5 py-3 text-[15px] font-semibold text-white transition-all hover:bg-[#003A88] active:scale-[0.98] shadow-[0_8px_24px_rgba(0,66,154,0.24)];
+  }
+  .btn-teal {
+    @apply inline-flex items-center justify-center gap-2 rounded-2xl bg-teal px-5 py-3 text-[15px] font-semibold text-white transition-all hover:bg-[#008566] active:scale-[0.98] shadow-[0_8px_24px_rgba(0,156,119,0.24)];
+  }
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-2 rounded-2xl border border-brand/15 bg-white/70 px-4 py-2.5 text-[15px] font-semibold text-brand transition-all hover:bg-brand/5 active:scale-[0.98];
+  }
+  .field {
+    @apply w-full rounded-2xl border border-brand/15 bg-white/80 px-4 py-3 text-[15px] outline-none transition focus:border-brand/50 focus:ring-4 focus:ring-brand/10;
+  }
+  .label {
+    @apply mb-1.5 block text-[13px] font-semibold uppercase tracking-wide text-slate-500;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-brand/10 bg-white/70 px-3 py-1 text-[12.5px] font-semibold text-slate-600;
+  }
+  .section-pad {
+    @apply mx-auto w-full max-w-6xl px-4 sm:px-6;
+  }
+}
+
+/* ---------------- Dark mode surface remapping ---------------- */
+.dark .glass {
+  background: rgba(13, 24, 43, 0.72);
+  border-color: rgba(126, 163, 216, 0.16);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.dark .glass-strong {
+  background: rgba(14, 24, 41, 0.92);
+  border-color: rgba(126, 163, 216, 0.18);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+.dark .btn-ghost {
+  background: rgba(15, 26, 44, 0.7);
+  border-color: rgba(126, 163, 216, 0.22);
+  color: #8fb8ea;
+}
+.dark .btn-ghost:hover {
+  background: rgba(0, 66, 154, 0.25);
+}
+.dark .field {
+  background: rgba(10, 19, 34, 0.85);
+  border-color: rgba(126, 163, 216, 0.2);
+  color: #e7eef9;
+}
+.dark .field::placeholder {
+  color: #64748b;
+}
+.dark .label {
+  color: #93a5bc;
+}
+.dark .chip {
+  background: rgba(15, 26, 44, 0.65);
+  border-color: rgba(126, 163, 216, 0.16);
+  color: #a9b9cd;
+}
+
+.dark .text-slate-900,
+.dark .text-slate-800 {
+  color: #f1f6fd;
+}
+.dark .text-slate-700 {
+  color: #d5e0ee;
+}
+.dark .text-slate-600 {
+  color: #b7c6d9;
+}
+.dark .text-slate-500 {
+  color: #93a5bc;
+}
+.dark .text-slate-400 {
+  color: #7487a0;
+}
+.dark .text-slate-300 {
+  color: #5b6c84;
+}
+.dark .text-brand {
+  color: #82b4f5;
+}
+.dark .text-teal {
+  color: #4adcb6;
+}
+.dark .text-red-500 {
+  color: #f87171;
+}
+.dark .text-amber-600 {
+  color: #fbbf24;
+}
+
+.dark .bg-white {
+  background-color: #0f1a2b;
+}
+.dark [class*='bg-white/'] {
+  background-color: rgba(16, 28, 47, 0.72);
+}
+.dark .bg-surface {
+  background-color: #0a1220;
+}
+.dark [class*='bg-brand/5'] {
+  background-color: rgba(0, 66, 154, 0.2);
+}
+.dark [class*='bg-brand/10'] {
+  background-color: rgba(0, 66, 154, 0.26);
+}
+.dark [class*='bg-teal/5'] {
+  background-color: rgba(0, 156, 119, 0.14);
+}
+.dark [class*='bg-teal/10'] {
+  background-color: rgba(0, 156, 119, 0.2);
+}
+.dark [class*='bg-red-50'] {
+  background-color: rgba(239, 68, 68, 0.14);
+}
+.dark [class*='bg-amber-50'] {
+  background-color: rgba(245, 158, 11, 0.16);
+}
+.dark [class*='border-brand/1'] {
+  border-color: rgba(126, 163, 216, 0.16);
+}
+.dark [class*='border-brand/2'] {
+  border-color: rgba(126, 163, 216, 0.24);
+}
+.dark [class*='border-brand/3'] {
+  border-color: rgba(126, 163, 216, 0.34);
+}
+.dark [class*='border-teal/'] {
+  border-color: rgba(74, 220, 182, 0.26);
+}
+.dark [class*='border-red-'] {
+  border-color: rgba(248, 113, 113, 0.28);
+}
+.dark [class*='divide-brand/'] {
+  border-color: rgba(126, 163, 216, 0.14);
+}
+.dark .border-slate-200,
+.dark .border-slate-300 {
+  border-color: rgba(126, 163, 216, 0.16);
+}
+.dark .bg-slate-300 {
+  background-color: #334155;
+}
+.dark .bg-red-50 {
+  background-color: rgba(239, 68, 68, 0.14);
+}
+.dark .bg-brand\/5 {
+  background-color: rgba(0, 66, 154, 0.2);
+}
+
+/* ---------------- Motion & micro details ---------------- */
+@keyframes pulseRing {
+  0% {
+    transform: scale(0.7);
+    opacity: 0.85;
+  }
+  70% {
+    transform: scale(2.1);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(2.1);
+    opacity: 0;
+  }
+}
+
+@keyframes floatOrb {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(0, -24px, 0) scale(1.05);
+  }
+}
+
+@keyframes orbitSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes orbitSpinReverse {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes floatSoft {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -9px, 0);
+  }
+}
+
+.live-dot {
+  position: relative;
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+}
+.live-dot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: currentColor;
+  animation: pulseRing 2s ease-out infinite;
+}
+
+.ambient-orb {
+  position: absolute;
+  border-radius: 999px;
+  filter: blur(90px);
+  animation: floatOrb 16s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* Cardiac pulse is driven by requestAnimationFrame (see utils/heartbeat.ts),
+   so these elements only need a stable transform origin. */
+.heart-core {
+  transform-origin: center;
+  will-change: transform;
+}
+.heart-ring {
+  transform-origin: center;
+  will-change: transform, opacity;
+}
+
+.orbit-ring {
+  animation: orbitSpin 34s linear infinite;
+}
+.orbit-ring-reverse {
+  animation: orbitSpinReverse 46s linear infinite;
+}
+.float-soft {
+  animation: floatSoft 7s ease-in-out infinite;
+}
+
+/* ECG trace: a bright segment travels along the path in sync with the
+   cardiac cycle, instead of sliding a whole image sideways. */
+.ecg-beat {
+  stroke-dasharray: 0.18 0.82;
+  stroke-dashoffset: 1;
+  animation: ecgBeat 1.24s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation-fill-mode: both;
+  will-change: stroke-dashoffset, opacity;
+}
+
+@keyframes ecgBeat {
+  0% {
+    stroke-dashoffset: 1;
+    opacity: 0.35;
+  }
+  42% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  72% {
+    opacity: 0.82;
+  }
+  100% {
+    stroke-dashoffset: -1;
+    opacity: 0.35;
+  }
+}
+
+/* Diagonal specular sheen that glides across Liquid Glass cards. */
+.glass-sheen {
+  border-radius: inherit;
+}
+.glass-sheen-bar {
+  position: absolute;
+  top: -70%;
+  left: 0;
+  width: 40%;
+  height: 240%;
+  background: linear-gradient(
+    105deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.26) 44%,
+    rgba(255, 255, 255, 0.44) 50%,
+    rgba(255, 255, 255, 0.26) 56%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  transform: translate3d(-180%, 0, 0) rotate(8deg);
+  animation: glassSheen 3.5s ease-in-out infinite;
+  animation-fill-mode: both;
+  will-change: transform;
+  pointer-events: none;
+}
+.dark .glass-sheen-bar {
+  background: linear-gradient(
+    105deg,
+    rgba(74, 220, 182, 0) 0%,
+    rgba(74, 220, 182, 0.14) 44%,
+    rgba(143, 188, 245, 0.2) 52%,
+    rgba(74, 220, 182, 0.12) 58%,
+    rgba(74, 220, 182, 0) 100%
+  );
+}
+
+@keyframes glassSheen {
+  0% {
+    transform: translate3d(-180%, 0, 0) rotate(8deg);
+    opacity: 0;
+  }
+  8% {
+    opacity: 0.95;
+  }
+  38% {
+    transform: translate3d(420%, 0, 0) rotate(8deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(420%, 0, 0) rotate(8deg);
+    opacity: 0;
+  }
+}
+
+/* Continuous full-surface 3D tilt for glass cards and panels. */
+.tilt-card {
+  transform: perspective(1100px)
+    translate3d(0, var(--hover-lift, 0px), 0)
+    rotateX(calc(var(--tilt-y, 0) * 1deg))
+    rotateY(calc(var(--tilt-x, 0) * 1deg));
+  transform-style: preserve-3d;
+  transition: transform 0.16s ease-out, box-shadow 0.3s ease, border-color 0.3s ease;
+  will-change: transform;
+}
+.tilt-card:hover {
+  --hover-lift: -3px;
+}
+.glass-depth {
+  background: radial-gradient(circle at 30% 20%, rgba(255, 255, 255, 0.3), transparent 58%);
+  transform: translate3d(
+    calc(var(--tilt-x, 0) * 1.2px),
+    calc(var(--tilt-y, 0) * -1.2px),
+    16px
+  );
+  transition: transform 0.16s ease-out;
+  will-change: transform;
+}
+.dark .glass-depth {
+  background: radial-gradient(circle at 30% 20%, rgba(143, 188, 245, 0.16), transparent 60%);
+}
+
+/* Calm “breathing” pulse for live/available status dots. */
+.live-dot-breathe {
+  animation: breatheDot 2.8s ease-in-out infinite;
+}
+.live-dot-breathe::after {
+  animation: breatheHalo 2.8s ease-in-out infinite;
+}
+
+@keyframes breatheDot {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.25);
+  }
+}
+
+@keyframes breatheHalo {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.5;
+  }
+  50% {
+    transform: scale(2.4);
+    opacity: 0.06;
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Native datetime icon in dark mode */
+.dark input[type='datetime-local']::-webkit-calendar-picker-indicator {
+  filter: invert(0.8);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .heart-ring,
+  .orbit-ring,
+  .orbit-ring-reverse,
+  .float-soft,
+  .ambient-orb,
+  .live-dot::after,
+  .live-dot-breathe,
+  .live-dot-breathe::after {
+    animation: none !important;
+  }
+  .ecg-beat {
+    animation: none !important;
+    stroke-dasharray: none !important;
+    stroke-dashoffset: 0 !important;
+    opacity: 0.95 !important;
+  }
+  .glass-sheen-bar {
+    animation: none !important;
+    opacity: 0 !important;
+  }
+  .tilt-card {
+    transform: none !important;
+    transition: none !important;
+  }
+  .glass-depth {
+    transform: none !important;
+    transition: none !important;
+  }
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+  }
+}
