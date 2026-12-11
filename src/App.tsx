@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import type { ReactNode } from 'react';
 import { HashRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { AppProvider, useApp } from './context/AppContext';
 import { resolveTabLogo, syncBrandTab } from './utils/favicon';
@@ -84,12 +85,31 @@ function Shell() {
   );
 }
 
+/**
+ * Holds the first paint until the cloud row is read.
+ * A new phone or Incognito window therefore never shows default data first.
+ */
+function CloudBoot({ children }: { children: ReactNode }) {
+  const { cloudReady } = useApp();
+  if (cloudReady) return <>{children}</>;
+  return (
+    <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-white">
+      <img src="/medikon-logo-icon.png" alt="Medikon Med Center" className="h-14 w-auto" />
+      <div className="text-[13px] font-semibold text-brand">
+        Ma’lumotlar bulut bazasidan yuklanmoqda…
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
   return (
     <AppProvider>
-      <HashRouter>
-        <Shell />
-      </HashRouter>
+      <CloudBoot>
+        <HashRouter>
+          <Shell />
+        </HashRouter>
+      </CloudBoot>
     </AppProvider>
   );
 }

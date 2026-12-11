@@ -136,14 +136,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // Keep refs to the latest state for the sync timers/subscriptions.
   const dataRef = useRef(data);
   dataRef.current = data;
+  /** True once the first cloud read finished — writes wait for this. */
   const hydratedRef = useRef(false);
-  /** Monotonic cloud revision of the LAST row we accepted (echo guard). */
+  /** Set when the user edits before the first cloud read finishes. */
+  const localEditedRef = useRef(false);
+  /** Monotonic cloud revision of the LAST row we accepted (diagnostics). */
   const lastRemoteUpdatedAtRef = useRef<string>('');
   /** JSON of the last state we know the cloud holds (echo suppression). */
   const lastSyncedRef = useRef<string>('');
   /** Serialises cloud writes so requests never race each other. */
   const writeQueueRef = useRef<Promise<unknown>>(Promise.resolve());
-  const saveTimerRef = useRef<number | null>(null);
+  /** Number of writes queued or in flight (polls never clobber these). */
+  const pendingWritesRef = useRef(0);
 
   useEffect(() => {
     const unsubscribe = subscribeCloudStatus((s) => setCloudStatusState(s));
@@ -165,29 +169,34 @@ export function AppProvider({ children }: { children: ReactNode }) {
       JSON.stringify(nextState),
     ) as Record<string, unknown>;
     const pin = nextState.settings.adminPin;
+    pendingWritesRef.current += 1;
     const run = writeQueueRef.current.then(async () => {
-      if (!hydratedRef.current) return false;
-      // Only write when this snapshot is still the latest local state,
-      // so a rapid burst of clicks sends one final consistent row.
-      if (JSON.stringify(dataRef.current) !== JSON.stringify(nextState)) return false;
-      setCloudStatus('saving');
-      setCloudError('');
-      const result = await saveClinicStateToSupabase(snapshot, pin);
-      if (result.ok) {
-        // Keep the guard in step with what the cloud now holds.
-        lastSyncedRef.current = JSON.stringify(nextState);
-        // Do not clobber a newer pending edit: only mark connected when
-        // nothing newer is queued behind this write.
-        if (JSON.stringify(dataRef.current) === JSON.stringify(nextState)) {
-          setCloudStatus('connected');
+      try {
+        if (!hydratedRef.current) return false;
+        // Only write when this snapshot is still the latest local state,
+        // so a rapid burst of clicks sends one final consistent row.
+        if (JSON.stringify(dataRef.current) !== JSON.stringify(nextState)) return false;
+        setCloudStatus('saving');
+        setCloudError('');
+        const result = await saveClinicStateToSupabase(snapshot, pin);
+        if (result.ok) {
+          // Keep the guard in step with what the cloud now holds.
+          lastSyncedRef.current = JSON.stringify(nextState);
+          // Do not clobber a newer pending edit: only mark connected when
+          // nothing newer is queued behind this write.
+          if (JSON.stringify(dataRef.current) === JSON.stringify(nextState)) {
+            setCloudStatus('connected');
+          }
+          if (showToast) toast('Saqlandi va barcha qurilmalarda yangilandi');
+          return true;
         }
-        if (showToast) toast('Saqlandi va barcha qurilmalarda yangilandi');
-        return true;
+        setCloudStatus('error');
+        setCloudError(cloudErrorMessage(result.error));
+        if (showToast) toast(cloudErrorMessage(result.error));
+        return false;
+      } finally {
+        pendingWritesRef.current = Math.max(0, pendingWritesRef.current - 1);
       }
-      setCloudStatus('error');
-      setCloudError(cloudErrorMessage(result.error));
-      if (showToast) toast(cloudErrorMessage(result.error));
-      return false;
     });
     writeQueueRef.current = run.catch(() => undefined);
     return run;
@@ -204,22 +213,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
       dataRef.current = nextState;
       setData(nextState);
       storageService.save(nextState);
-      if (!hydratedRef.current) return;
+      if (!hydratedRef.current) {
+        // Cloud read still running: keep the edit local and remember it so
+        // the first cloud answer cannot replace it with older cloud data.
+        localEditedRef.current = true;
+        return;
+      }
       if (JSON.stringify(nextState) === lastSyncedRef.current) return;
-      if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
-      saveTimerRef.current = window.setTimeout(() => {
-        void syncToSupabase(dataRef.current);
-      }, 350);
+      // Write at once (the queue keeps the order and drops superseded rows).
+      void syncToSupabase(nextState);
     },
     [syncToSupabase],
   );
 
   /** Manual force-sync: writes the current state to the cloud right now. */
   const forceSync = useCallback(async (): Promise<boolean> => {
-    if (saveTimerRef.current) {
-      window.clearTimeout(saveTimerRef.current);
-      saveTimerRef.current = null;
-    }
     return syncToSupabase(dataRef.current);
   }, [syncToSupabase]);
 
@@ -227,25 +235,39 @@ export function AppProvider({ children }: { children: ReactNode }) {
    * Adopt a cloud row (initial load, real-time event, or focus refresh).
    * Skips our own echo and any row not newer than the last one accepted.
    */
-  const applyRemoteRow = useCallback((rowData: Partial<AppData> | null, adminPin: string | null, updatedAt: string | null) => {
-    if (!rowData || Object.keys(rowData).length === 0) return;
-    if (updatedAt && updatedAt <= lastRemoteUpdatedAtRef.current) return;
-    const incoming = merge(rowData as AppData);
-    if (adminPin) incoming.settings = { ...incoming.settings, adminPin };
-    const incomingJson = JSON.stringify(incoming);
-    if (incomingJson === lastSyncedRef.current) return; // our own echo
-    if (incomingJson === JSON.stringify(dataRef.current)) return; // already current
-    if (updatedAt) lastRemoteUpdatedAtRef.current = updatedAt;
-    // A newer cloud row wins over unsaved local edits on this device.
-    if (saveTimerRef.current) {
-      window.clearTimeout(saveTimerRef.current);
-      saveTimerRef.current = null;
-    }
-    dataRef.current = incoming;
-    setData(incoming);
-    storageService.save(incoming);
-    lastSyncedRef.current = incomingJson;
-  }, []);
+  const applyRemoteRow = useCallback(
+    (
+      rowData: Partial<AppData> | null,
+      adminPin: string | null,
+      updatedAt: string | null,
+      /** true = first cloud read: the cloud always wins over local data. */
+      force = false,
+    ): boolean => {
+      if (!rowData || typeof rowData !== 'object') return false;
+      if (Object.keys(rowData).length === 0) return false;
+      // Never let a background poll overwrite a write that is in flight.
+      if (!force && pendingWritesRef.current > 0) return false;
+
+      const incoming = merge(rowData as AppData);
+      if (adminPin) incoming.settings = { ...incoming.settings, adminPin };
+      const incomingJson = JSON.stringify(incoming);
+
+      // Our own echo, or the cloud row already matches this device.
+      if (incomingJson === lastSyncedRef.current) return false;
+      if (incomingJson === JSON.stringify(dataRef.current)) {
+        lastSyncedRef.current = incomingJson;
+        return false;
+      }
+
+      lastSyncedRef.current = incomingJson;
+      if (updatedAt) lastRemoteUpdatedAtRef.current = updatedAt;
+      dataRef.current = incoming;
+      setData(incoming);
+      storageService.save(incoming);
+      return true;
+    },
+    [],
+  );
 
   /**
    * Initial cloud load + real-time multi-device subscription.
@@ -257,6 +279,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let cancelled = false;
     let channel: ReturnType<typeof supabase.channel> | null = null;
+
+    // Safety valve: a slow network must never block the app for long.
+    const bootTimer = window.setTimeout(() => {
+      if (!cancelled) setCloudReady(true);
+    }, 5000);
 
     void (async () => {
       const row = await fetchClinicState();
@@ -275,9 +302,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
         typeof remoteData === 'object' &&
         Object.keys(remoteData).length > 0;
 
-      if (hasContent) {
-        if (row.updated_at) lastRemoteUpdatedAtRef.current = row.updated_at;
-        applyRemoteRow(remoteData, row.admin_pin, row.updated_at);
+      if (hasContent && localEditedRef.current) {
+        // The user changed something while the first read was running:
+        // publish that edit instead of replacing it with older cloud data.
+        const local = dataRef.current;
+        const result = await saveClinicStateToSupabase(
+          local as unknown as Record<string, unknown>,
+          row.admin_pin || local.settings.adminPin,
+        );
+        if (result.ok) {
+          lastSyncedRef.current = JSON.stringify(local);
+          setCloudStatus('connected');
+        } else {
+          setCloudStatus('error');
+          setCloudError(cloudErrorMessage(result.error));
+        }
+      } else if (hasContent) {
+        // Cloud-first: saved cloud content ALWAYS replaces local defaults,
+        // localStorage and any old copy on this device (Incognito/new phone).
+        applyRemoteRow(remoteData, row.admin_pin, row.updated_at, true);
       } else {
         // First run: publish this device's current state as the baseline.
         const seed = dataRef.current;
@@ -296,6 +339,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
 
       hydratedRef.current = true;
+      window.clearTimeout(bootTimer);
       setCloudReady(true);
       if (cloudStatusRef.current !== 'error') setCloudStatus('connected');
 
@@ -325,24 +369,33 @@ export function AppProvider({ children }: { children: ReactNode }) {
       // Phones/browsers: re-fetch id = 'main' whenever the tab regains
       // focus, so a device always shows the latest data without a manual
       // refresh even if its real-time socket was asleep.
+      const pullLatest = async () => {
+        const fresh = await fetchClinicState();
+        if (cancelled || !fresh) return;
+        applyRemoteRow(
+          fresh.data as Partial<AppData> | null,
+          fresh.admin_pin,
+          fresh.updated_at,
+        );
+      };
       const refetch = () => {
         if (document.visibilityState !== 'visible') return;
-        void (async () => {
-          const fresh = await fetchClinicState();
-          if (cancelled || !fresh) return;
-          applyRemoteRow(
-            fresh.data as Partial<AppData> | null,
-            fresh.admin_pin,
-            fresh.updated_at,
-          );
-        })();
+        void pullLatest();
       };
+
+      // Polling every 10 s: keeps phones and Incognito windows in step even
+      // when WebSockets/Realtime are blocked by the network.
+      const pollTimer = window.setInterval(() => {
+        if (document.visibilityState !== 'visible') return;
+        void pullLatest();
+      }, 10000);
       const onVisibility = () => {
         if (document.visibilityState === 'visible') refetch();
       };
       document.addEventListener('visibilitychange', onVisibility);
       window.addEventListener('focus', refetch);
       const cleanupFocus = () => {
+        window.clearInterval(pollTimer);
         document.removeEventListener('visibilitychange', onVisibility);
         window.removeEventListener('focus', refetch);
       };
@@ -352,6 +405,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     return () => {
       cancelled = true;
+      window.clearTimeout(bootTimer);
       if (channel) {
         const c = channel as unknown as { __focusCleanup?: () => void };
         c.__focusCleanup?.();

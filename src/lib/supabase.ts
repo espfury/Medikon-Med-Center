@@ -97,7 +97,7 @@ export async function saveClinicStateToSupabase(
   nextState: Record<string, unknown>,
   currentPin: string,
 ): Promise<{ ok: boolean; error: string | null }> {
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('clinic_state')
     .upsert(
       {
@@ -108,10 +108,18 @@ export async function saveClinicStateToSupabase(
       },
       { onConflict: 'id' },
     )
-    .select();
+    .select('id, data, updated_at');
   if (error) {
     lastCloudError = error.message;
     return { ok: false, error: error.message };
+  }
+  // Success only when the database sends the saved row back to us.
+  const saved = (Array.isArray(data) ? data[0] : data) as
+    | { data?: Record<string, unknown>; updated_at?: string }
+    | null;
+  if (!saved || !saved.data || Object.keys(saved.data).length === 0) {
+    lastCloudError = 'Supabase yozuvni tasdiqlamadi (bo‘sh javob).';
+    return { ok: false, error: lastCloudError };
   }
   lastCloudError = null;
   return { ok: true, error: null };
