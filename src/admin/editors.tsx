@@ -8,10 +8,11 @@ import type {
   Infographic,
   InfographicTemplate,
   InstagramVideo,
+  LabCategory,
   LabTest,
   Ward,
 } from '../types';
-import { Field, ImageUpload, NumberInput, SwitchRow, TextArea, TextInput } from './fields';
+import { Field, ImageUpload, NumberInput, PriceInput, SwitchRow, TextArea, TextInput } from './fields';
 
 const emptyDoctor: Doctor = {
   id: '',
@@ -201,7 +202,8 @@ export function DoctorEditor({ open, doctor, onClose }: { open: boolean; doctor:
 const emptyLab: LabTest = {
   id: '',
   name: '',
-  categoryId: 'umumiy',
+  uzHint: '',
+  categoryId: 'kk',
   price: 50000,
   turnaroundLabel: '2–3 soat ichida',
   turnaroundHours: 3,
@@ -210,16 +212,33 @@ const emptyLab: LabTest = {
   note: '',
 };
 
-export function LabEditor({ open, test, onClose }: { open: boolean; test: LabTest | null; onClose: () => void }) {
+export function LabEditor({
+  open,
+  test,
+  categoryId,
+  onClose,
+}: {
+  open: boolean;
+  test: LabTest | null;
+  /** Category preselected when adding a sub-test from a category card. */
+  categoryId?: string;
+  onClose: () => void;
+}) {
   const { data, saveLabTest, deleteLabTest } = useApp();
   const [form, setForm] = useState<LabTest>(test ?? { ...emptyLab, id: `lab-${Date.now()}` });
   const [prepText, setPrepText] = useState('');
 
   useEffect(() => {
-    const base = test ?? { ...emptyLab, id: `lab-${Date.now()}` };
+    const fallbackCategory = categoryId || data.labCategories[0]?.id || 'kk';
+    const base = test ?? {
+      ...emptyLab,
+      id: `lab-${Date.now()}`,
+      categoryId: fallbackCategory,
+    };
     setForm(base);
     setPrepText(base.prep.join('\n'));
-  }, [open, test]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, test, categoryId]);
 
   const set = <K extends keyof LabTest>(key: K, value: LabTest[K]) => setForm((f) => ({ ...f, [key]: value }));
 
@@ -237,8 +256,12 @@ export function LabEditor({ open, test, onClose }: { open: boolean; test: LabTes
         </h3>
 
         <div className="mt-4 space-y-3">
-          <Field label="Tahlil nomi">
-            <TextInput value={form.name} onChange={(v) => set('name', v)} placeholder="Umumiy qon tahlili (KKA)" />
+          <Field label="Tahlil nomi (ruscha, praysdan)">
+            <TextInput value={form.name} onChange={(v) => set('name', v)} placeholder="Глюкоза" />
+          </Field>
+
+          <Field label="Uzbekcha izoh (majburiy emas)" hint="Qidiruvda ham ishlaydi: masalan Qand yoki TSH.">
+            <TextInput value={form.uzHint ?? ''} onChange={(v) => set('uzHint', v)} placeholder="Qand darajasi" />
           </Field>
 
           <div className="grid gap-3 sm:grid-cols-2">
@@ -249,8 +272,8 @@ export function LabEditor({ open, test, onClose }: { open: boolean; test: LabTes
                 ))}
               </select>
             </Field>
-            <Field label="Narxi (so‘m)">
-              <NumberInput value={form.price} onChange={(v) => set('price', v)} step={5000} />
+            <Field label="Narxi (so‘m)" hint="Bo‘sh qoldirsangiz saytda “Narxni aniqlang” chiqadi.">
+              <PriceInput value={form.price} onChange={(v) => set('price', v)} />
             </Field>
           </div>
 
@@ -293,6 +316,90 @@ export function LabEditor({ open, test, onClose }: { open: boolean; test: LabTes
           <div className="flex gap-2">
             <button onClick={onClose} className="btn-ghost !py-2.5 !text-[13.5px]">Bekor qilish</button>
             <button onClick={save} className="btn-primary !py-2.5 !text-[13.5px]"><Save size={14} /> Saqlash</button>
+          </div>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+export function LabCategoryEditor({
+  open,
+  category,
+  onClose,
+}: {
+  open: boolean;
+  category: LabCategory | null;
+  onClose: () => void;
+}) {
+  const { data, saveLabCategory, deleteLabCategory } = useApp();
+  const [form, setForm] = useState<LabCategory>(
+    category ?? { id: '', name: '', uzHint: '' },
+  );
+
+  useEffect(() => {
+    setForm(category ?? { id: '', name: '', uzHint: '' });
+  }, [open, category]);
+
+  const save = () => {
+    if (!form.name.trim()) return alert('Kategoriya nomini kiriting.');
+    saveLabCategory({
+      ...form,
+      name: form.name.trim(),
+      uzHint: (form.uzHint ?? '').trim(),
+      id: form.id || `lab-cat-${Date.now()}`,
+    });
+    onClose();
+  };
+
+  const testCount = category ? data.labTests.filter((t) => t.categoryId === category.id).length : 0;
+
+  return (
+    <Modal open={open} onClose={onClose} maxWidth="max-w-lg">
+      <div className="max-h-[85vh] overflow-y-auto p-5 sm:p-6">
+        <h3 className="pr-10 text-[17px] font-extrabold text-slate-900">
+          {category ? 'Kategoriyani tahrirlash' : 'Yangi kategoriya'}
+        </h3>
+
+        <div className="mt-4 space-y-3">
+          <Field label="Kategoriya nomi (ruscha, praysdan)">
+            <TextInput
+              value={form.name}
+              onChange={(v) => setForm((f) => ({ ...f, name: v }))}
+              placeholder="ОБЩИЙ АНАЛИЗ КРОВИ"
+            />
+          </Field>
+          <Field label="Uzbekcha nom (filtr tugmasida ko‘rinadi)">
+            <TextInput
+              value={form.uzHint ?? ''}
+              onChange={(v) => setForm((f) => ({ ...f, uzHint: v }))}
+              placeholder="Umumiy qon tahlili"
+            />
+          </Field>
+        </div>
+
+        <div className="mt-5 flex items-center justify-between gap-2">
+          {category ? (
+            <button
+              onClick={() => {
+                const msg = `“${category.name}” kategoriyasi va uning ${testCount} ta tahlili o‘chirilsinmi?`;
+                if (confirm(msg)) {
+                  deleteLabCategory(category.id);
+                  onClose();
+                }
+              }}
+              className="inline-flex items-center gap-1.5 rounded-2xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-[13.5px] font-bold text-red-500"
+            >
+              <Trash2 size={14} /> O‘chirish
+            </button>
+          ) : (
+            <span />
+          )}
+          <div className="flex gap-2">
+            <button onClick={onClose} className="btn-ghost !py-2.5 !text-[13.5px]">Bekor qilish</button>
+            <button onClick={save} className="btn-primary !py-2.5 !text-[13.5px]">
+              <Save size={14} /> Saqlash
+            </button>
           </div>
         </div>
       </div>

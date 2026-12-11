@@ -28,14 +28,21 @@ export interface Doctor {
 
 export interface LabCategory {
   id: string;
+  /** Exact Russian clinical name from the price list. */
   name: string;
+  /** Short Uzbek hint shown under the Russian name. */
+  uzHint?: string;
 }
 
 export interface LabTest {
   id: string;
+  /** Exact Russian test name from the price list. */
   name: string;
+  /** Short Uzbek hint (optional). */
+  uzHint?: string;
   categoryId: string;
-  price: number;
+  /** Price in so'm. `null` = price on request (“Narxni aniqlang”). */
+  price: number | null;
   turnaroundLabel: string;
   turnaroundHours: number;
   fasting: boolean;
@@ -133,6 +140,8 @@ export interface AppData {
   doctors: Doctor[];
   labCategories: LabCategory[];
   labTests: LabTest[];
+  /** Catalog revision: a lower value is replaced by the built-in catalog. */
+  labCatalogVersion?: number;
   wards: Ward[];
   hotspots: Hotspot[];
   facilities: Facility[];

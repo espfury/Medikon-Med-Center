@@ -63,6 +63,30 @@ export function NumberInput({
   );
 }
 
+/**
+ * Price in so'm. An empty field means “price on request” (null) —
+ * the public catalog then shows “Narxni aniqlang”.
+ */
+export function PriceInput({
+  value,
+  onChange,
+}: {
+  value: number | null;
+  onChange: (v: number | null) => void;
+}) {
+  return (
+    <input
+      type="number"
+      min={0}
+      step={1000}
+      value={value ?? ''}
+      placeholder="Bo‘sh = Kelishiladi"
+      onChange={(e) => onChange(e.target.value === '' ? null : Number(e.target.value))}
+      className="field num !py-2.5 !text-[15px]"
+    />
+  );
+}
+
 export function TextArea({
   value,
   onChange,

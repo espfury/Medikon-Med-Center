@@ -7,12 +7,14 @@ import type {
   Doctor,
   Infographic,
   InstagramVideo,
+  LabCategory,
   LabTest,
   MediaAssets,
   Settings,
   Ward,
 } from '../types';
 import { defaultData } from '../data/defaultData';
+import { LAB_CATALOG_VERSION, LAB_CATEGORIES, LAB_TESTS } from '../data/labCatalog';
 import { migrateBodyLink } from '../utils/modelSource';
 import { resolveTabLogo, syncBrandTab } from '../utils/favicon';
 import {
@@ -107,6 +109,16 @@ function merge(loaded: AppData | null): AppData {
   // (which a browser cannot read). Move them to the direct .glb file.
   assets.bodyModelUrl = migrateBodyLink(assets.bodyModelUrl);
   const doctors = Array.isArray(loaded.doctors) ? loaded.doctors.map(fillDoctorHours) : defaultData.doctors;
+  // Older cloud/local copies hold the short 16-test list. Replace it once
+  // with the complete 13-category / 62-test catalog from the price list.
+  const catalogVersion = Number(loaded.labCatalogVersion ?? 0);
+  const labIsStale =
+    !Array.isArray(loaded.labTests) ||
+    loaded.labTests.length === 0 ||
+    !Array.isArray(loaded.labCategories) ||
+    loaded.labCategories.length === 0 ||
+    !Number.isFinite(catalogVersion) ||
+    catalogVersion < LAB_CATALOG_VERSION;
   return {
     ...structuredClone(defaultData),
     ...loaded,
@@ -114,6 +126,9 @@ function merge(loaded: AppData | null): AppData {
     settings: { ...defaultData.settings, ...(loaded.settings || {}) },
     assets,
     doctors,
+    labCategories: labIsStale ? structuredClone(LAB_CATEGORIES) : loaded.labCategories,
+    labTests: labIsStale ? structuredClone(LAB_TESTS) : loaded.labTests,
+    labCatalogVersion: LAB_CATALOG_VERSION,
     requests: loaded.requests || [],
   };
 }
@@ -126,6 +141,8 @@ interface AppContextValue {
   setDoctorStatus: (id: string, status: Doctor['status']) => void;
   saveLabTest: (test: LabTest) => void;
   deleteLabTest: (id: string) => void;
+  saveLabCategory: (category: LabCategory) => void;
+  deleteLabCategory: (id: string) => void;
   saveWard: (ward: Ward) => void;
   saveVideo: (video: InstagramVideo) => void;
   deleteVideo: (id: string) => void;
@@ -344,6 +361,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
         // Cloud-first: saved cloud content ALWAYS replaces local defaults,
         // localStorage and any old copy on this device (Incognito/new phone).
         applyRemoteRow(remoteData, row.admin_pin, row.updated_at, true);
+        // One-time catalog upgrade: the row still holds the short lab list,
+        // so publish the complete 13-category / 62-test catalog to Supabase.
+        const remoteCatalog = Number(
+          (remoteData as AppData & { labCatalogVersion?: number }).labCatalogVersion ?? 0,
+        );
+        if (remoteCatalog < LAB_CATALOG_VERSION) {
+          hydratedRef.current = true;
+          const upgraded = dataRef.current;
+          const result = await saveClinicStateToSupabase(
+            upgraded as unknown as Record<string, unknown>,
+            row.admin_pin || upgraded.settings.adminPin,
+          );
+          if (result.ok) {
+            lastSyncedRef.current = JSON.stringify(upgraded);
+            setCloudStatus('connected');
+          }
+        }
       } else {
         // First run: publish this device's current state as the baseline.
         const seed = dataRef.current;
@@ -506,6 +540,33 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [commit],
   );
 
+  const saveLabCategory = useCallback(
+    (category: LabCategory) => {
+      const d = dataRef.current;
+      const exists = d.labCategories.some((x) => x.id === category.id);
+      commit({
+        ...d,
+        labCategories: exists
+          ? d.labCategories.map((x) => (x.id === category.id ? category : x))
+          : [...d.labCategories, category],
+      });
+    },
+    [commit],
+  );
+
+  /** Removes a category together with its sub-tests. */
+  const deleteLabCategory = useCallback(
+    (id: string) => {
+      const d = dataRef.current;
+      commit({
+        ...d,
+        labCategories: d.labCategories.filter((x) => x.id !== id),
+        labTests: d.labTests.filter((x) => x.categoryId !== id),
+      });
+    },
+    [commit],
+  );
+
   const saveWard = useCallback(
     (ward: Ward) => {
       const d = dataRef.current;
@@ -635,6 +696,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setDoctorStatus,
       saveLabTest,
       deleteLabTest,
+      saveLabCategory,
+      deleteLabCategory,
       saveWard,
       saveVideo,
       deleteVideo,
@@ -664,6 +727,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setDoctorStatus,
       saveLabTest,
       deleteLabTest,
+      saveLabCategory,
+      deleteLabCategory,
       saveWard,
       saveVideo,
       deleteVideo,
@@ -688,7 +753,8 @@ export function useApp() {
   return ctx;
 }
 
-export function formatSom(value: number) {
+export function formatSom(value: number | null | undefined) {
+  if (value == null || !Number.isFinite(value)) return 'Narxni aniqlang';
   return `${value.toLocaleString('ru-RU').replace(/\u00a0/g, ' ')} so‘m`;
 }
 

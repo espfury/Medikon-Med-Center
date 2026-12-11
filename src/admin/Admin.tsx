@@ -29,12 +29,21 @@ import { useApp, formatSom, specialtyName } from '../context/AppContext';
 import { DoctorAvatar, GlassCard, StatusPill } from '../components/ui';
 import { ThemeToggle } from '../components/Navbar';
 import { STATUS_META } from '../data/defaultData';
-import type { Doctor, DoctorStatus, Infographic, InstagramVideo, LabTest, Ward } from '../types';
+import type {
+  Doctor,
+  DoctorStatus,
+  Infographic,
+  InstagramVideo,
+  LabCategory,
+  LabTest,
+  Ward,
+} from '../types';
 import {
   ClinicEditor,
   DoctorEditor,
   InfographicEditor,
   INFOGRAPHIC_TEMPLATES,
+  LabCategoryEditor,
   LabEditor,
   VideoEditor,
   WardEditor,
@@ -239,54 +248,157 @@ function LabTab() {
   const { data, deleteLabTest } = useApp();
   const [editing, setEditing] = useState<LabTest | null>(null);
   const [open, setOpen] = useState(false);
+  const [targetCat, setTargetCat] = useState<string | undefined>(undefined);
+  const [catEditing, setCatEditing] = useState<LabCategory | null>(null);
+  const [catOpen, setCatOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [filterCat, setFilterCat] = useState('all');
+
+  const q = query.trim().toLowerCase();
+  const groups = data.labCategories
+    .filter((c) => filterCat === 'all' || c.id === filterCat)
+    .map((c) => {
+      const nameHits = q !== '' && `${c.name} ${c.uzHint ?? ''}`.toLowerCase().includes(q);
+      const tests = data.labTests.filter((t) => {
+        if (t.categoryId !== c.id) return false;
+        if (!q || nameHits) return true;
+        return `${t.name} ${t.uzHint ?? ''}`.toLowerCase().includes(q);
+      });
+      return { category: c, tests };
+    })
+    .filter((g) => !q || g.tests.length > 0 || filterCat !== 'all');
+
+  const addTest = (categoryId?: string) => {
+    setEditing(null);
+    setTargetCat(categoryId);
+    setOpen(true);
+  };
 
   return (
     <div>
-      <div className="mb-3 flex items-center justify-between">
-        <div className="text-[13.5px] font-semibold text-slate-400">{data.labTests.length} ta tahlil</div>
-        <button
-          onClick={() => {
-            setEditing(null);
-            setOpen(true);
-          }}
-          className="btn-primary !py-2.5 !text-[13.5px]"
-        >
-          <Plus size={14} /> Yangi tahlil
-        </button>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="text-[13.5px] font-semibold text-slate-400">
+          {data.labCategories.length} ta kategoriya · {data.labTests.length} ta tahlil
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={() => {
+              setCatEditing(null);
+              setCatOpen(true);
+            }}
+            className="btn-ghost !py-2 !text-[13px]"
+          >
+            <Plus size={13} /> Kategoriya
+          </button>
+          <button onClick={() => addTest(undefined)} className="btn-primary !py-2.5 !text-[13.5px]">
+            <Plus size={14} /> Yangi tahlil
+          </button>
+        </div>
       </div>
 
-      <div className="space-y-2">
-        {data.labTests.map((t) => (
-          <GlassCard key={t.id} className="flex items-center gap-3 p-3">
-            <div className="min-w-0 flex-1">
-              <div className="truncate text-[15px] font-bold text-slate-900">{t.name}</div>
-              <div className="text-[12.5px] text-slate-500">
-                {data.labCategories.find((c) => c.id === t.categoryId)?.name} ·{' '}
-                <span className="num font-semibold text-teal">{formatSom(t.price)}</span> · {t.turnaroundLabel}
+      <div className="mb-3 flex flex-wrap gap-2">
+        <div className="relative min-w-[180px] flex-1">
+          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Tahlil yoki kategoriya qidirish…"
+            className="field !py-2 !pl-9 !text-[14px]"
+          />
+        </div>
+        <select
+          value={filterCat}
+          onChange={(e) => setFilterCat(e.target.value)}
+          className="field !w-auto !py-2 !text-[13.5px]"
+        >
+          <option value="all">Barcha kategoriyalar</option>
+          {data.labCategories.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.uzHint ? `${c.uzHint} — ${c.name}` : c.name}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="space-y-3">
+        {groups.map(({ category, tests }) => (
+          <GlassCard key={category.id} className="overflow-hidden">
+            <div className="flex flex-wrap items-center gap-2 border-b border-brand/10 bg-brand/[0.03] p-3">
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-[13.5px] font-extrabold uppercase tracking-wide text-slate-900">
+                  {category.name}
+                </div>
+                <div className="text-[12px] font-semibold text-slate-500">
+                  {category.uzHint ? `${category.uzHint} · ` : ''}
+                  {data.labTests.filter((t) => t.categoryId === category.id).length} ta tahlil
+                </div>
               </div>
+              <button
+                onClick={() => addTest(category.id)}
+                className="inline-flex items-center gap-1 rounded-xl border border-teal/25 bg-teal/5 px-2 py-1.5 text-[12px] font-bold text-teal"
+                aria-label="Tahlil qo‘shish"
+              >
+                <Plus size={12} /> Tahlil
+              </button>
+              <button
+                onClick={() => {
+                  setCatEditing(category);
+                  setCatOpen(true);
+                }}
+                className="rounded-xl border border-brand/10 bg-white p-1.5 text-brand"
+                aria-label="Kategoriyani tahrirlash"
+              >
+                <Pencil size={12} />
+              </button>
             </div>
-            <button
-              onClick={() => {
-                setEditing(t);
-                setOpen(true);
-              }}
-              className="rounded-xl border border-brand/10 bg-white p-2 text-brand"
-              aria-label="Tahrirlash"
-            >
-              <Pencil size={13} />
-            </button>
-            <button
-              onClick={() => confirm(`${t.name} o‘chirilsinmi?`) && deleteLabTest(t.id)}
-              className="rounded-xl border border-red-100 bg-red-50 p-2 text-red-400"
-              aria-label="O‘chirish"
-            >
-              <Trash2 size={13} />
-            </button>
+
+            <div className="divide-y divide-brand/5">
+              {tests.map((t) => (
+                <div key={t.id} className="flex items-center gap-2 p-2.5">
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[13.5px] font-bold text-slate-900">{t.name}</div>
+                    <div className="flex flex-wrap items-center gap-1.5 text-[12px] text-slate-500">
+                      <span className="num font-semibold text-teal">{formatSom(t.price)}</span>
+                      <span>· {t.turnaroundLabel}</span>
+                      {t.fasting && <span className="text-amber-600">· Och qoringa</span>}
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => {
+                      setEditing(t);
+                      setTargetCat(undefined);
+                      setOpen(true);
+                    }}
+                    className="rounded-xl border border-brand/10 bg-white p-2 text-brand"
+                    aria-label="Tahrirlash"
+                  >
+                    <Pencil size={13} />
+                  </button>
+                  <button
+                    onClick={() => confirm(`${t.name} o‘chirilsinmi?`) && deleteLabTest(t.id)}
+                    className="rounded-xl border border-red-100 bg-red-50 p-2 text-red-400"
+                    aria-label="O‘chirish"
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                </div>
+              ))}
+              {tests.length === 0 && (
+                <div className="p-3 text-[12.5px] text-slate-400">Bu kategoriyada tahlil yo‘q.</div>
+              )}
+            </div>
           </GlassCard>
         ))}
+
+        {groups.length === 0 && (
+          <GlassCard className="p-6 text-center text-[13.5px] text-slate-500">
+            Kategoriya topilmadi.
+          </GlassCard>
+        )}
       </div>
 
-      <LabEditor open={open} test={editing} onClose={() => setOpen(false)} />
+      <LabEditor open={open} test={editing} categoryId={targetCat} onClose={() => setOpen(false)} />
+      <LabCategoryEditor open={catOpen} category={catEditing} onClose={() => setCatOpen(false)} />
     </div>
   );
 }
