@@ -4,6 +4,7 @@ import { Phone, MapPin, Menu, X, LockKeyhole, Moon, Sun, Clock3, UserRound, LogI
 import { useApp } from '../context/AppContext';
 import { useAccount } from '../context/AccountContext';
 import { useTheme } from '../context/ThemeContext';
+import { useSnow } from '../context/SnowContext';
 import { Logo, CopyButton } from './ui';
 
 const links = [
@@ -70,6 +71,28 @@ export function ThemeToggle({ className = '' }: { className?: string }) {
         }`}
       >
         {dark ? <Moon size={13} /> : <Sun size={13} />}
+      </span>
+    </button>
+  );
+}
+
+export function SnowToggle({ className = '' }: { className?: string }) {
+  const { snowEnabled, toggleSnow } = useSnow();
+  return (
+    <button
+      onClick={toggleSnow}
+      aria-label={snowEnabled ? "Qor yog'ishini o'chirish" : "Qor yog'ishini yoqish"}
+      title={snowEnabled ? 'Qor: Yoqilgan' : "Qor: O'chirilgan"}
+      className={`relative flex h-10 w-[56px] shrink-0 items-center rounded-full border border-brand/15 bg-white/70 p-1 transition-colors duration-300 sm:w-[62px] dark:border-white/10 dark:bg-white/10 whitespace-nowrap shrink-0 ${className}`}
+    >
+      <span className={`absolute left-1.5 text-[13px] transition-opacity ${snowEnabled ? 'opacity-100' : 'opacity-40'}`}>❄</span>
+      <span className={`absolute right-1.5 text-[13px] transition-opacity ${snowEnabled ? 'opacity-40' : 'opacity-100'}`}>·</span>
+      <span
+        className={`relative z-10 flex h-8 w-8 items-center justify-center rounded-full text-white shadow-[0_4px_12px_rgba(0,0,0,0.18)] transition-all duration-300 ${
+          snowEnabled ? 'translate-x-[24px] sm:translate-x-[26px] bg-brand' : 'translate-x-0 bg-slate-400'
+        }`}
+      >
+        ❄
       </span>
     </button>
   );
@@ -214,6 +237,7 @@ export function Navbar() {
           <div className="flex shrink-0 items-center gap-2">
             <ProfileButton />
             <ThemeToggle />
+            <SnowToggle />
             <button
               onClick={() => openBooking()}
               className="hidden h-10 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-brand px-4 text-[13.5px] font-semibold text-white shadow-[0_8px_24px_rgba(0,66,154,0.24)] transition hover:bg-[#003A88] active:scale-[0.98] lg:inline-flex"
@@ -252,6 +276,10 @@ export function Navbar() {
             <div className="mx-auto w-full max-w-[1360px]">
               <div className="pb-2">
                 <ClinicStatusPill compact />
+              </div>
+              <div className="mb-2 flex items-center gap-2">
+                <ThemeToggle className="flex-1" />
+                <SnowToggle className="flex-1" />
               </div>
               <nav className="grid gap-1" aria-label="Mobil menyu">
                 {links.map((l) => (

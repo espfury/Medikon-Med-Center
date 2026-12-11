@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 import { HashRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { AppProvider, useApp } from './context/AppContext';
 import { AccountProvider } from './context/AccountContext';
+import { SnowProvider } from './context/SnowContext';
+import { SnowfallCanvas } from './components/SnowfallCanvas';
 import { AuthModal } from './components/AuthModal';
 import { OnboardingModal } from './components/OnboardingModal';
 import { BookingModal } from './components/BookingModal';
@@ -108,12 +110,15 @@ export default function App() {
   return (
     <AppProvider>
       <AccountProvider>
-        <CloudBoot>
-          <HashRouter>
-            <Shell />
-          </HashRouter>
-        </CloudBoot>
-        {!introDone && <IntroSplash onDone={() => setIntroDone(true)} />}
+        <SnowProvider>
+          <CloudBoot>
+            <HashRouter>
+              <Shell />
+            </HashRouter>
+          </CloudBoot>
+          <SnowfallCanvas />
+          {!introDone && <IntroSplash onDone={() => setIntroDone(true)} />}
+        </SnowProvider>
       </AccountProvider>
     </AppProvider>
   );
