@@ -622,6 +622,68 @@ function InfographicsTab() {
   );
 }
 
+function ClinicStatusQuickCard() {
+  const { data, updateClinicStatus, updateClinicHoursStatus } = useApp();
+  const mode = data.clinicStatus?.mode ?? 'auto';
+  const label = data.clinicStatus?.label ?? 'Klinika ochiq';
+  const timeText = data.clinicHoursStatus ?? '20:00';
+
+  const modes: { id: 'auto' | 'open' | 'break' | 'closed'; label: string; color: string }[] = [
+    { id: 'auto', label: 'Avtomatik (Ish vaqtiga qarab)', color: '#00429A' },
+    { id: 'open', label: 'Klinika ochiq', color: '#009C77' },
+    { id: 'break', label: 'Tanaffusda', color: '#F59E0B' },
+    { id: 'closed', label: 'Klinika yopiq', color: '#64748B' },
+  ];
+
+  return (
+    <GlassCard className="mb-4 p-4">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="text-[15px] font-extrabold text-slate-900">Klinika holati (yuqori navigatsiya)</div>
+        <span className="text-[12px] font-semibold text-slate-400">
+          Saytdagi “Klinika ochiq · 20:00” belgisi shu yerdan boshqariladi.
+        </span>
+      </div>
+
+      <div className="mb-3 flex flex-wrap gap-2">
+        {modes.map((m) => (
+          <button
+            key={m.id}
+            onClick={() => updateClinicStatus({ mode: m.id })}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-2 text-[13px] font-bold transition ${
+              mode === m.id ? 'text-white' : 'bg-white/70 text-slate-600'
+            }`}
+            style={
+              mode === m.id
+                ? { background: m.color, borderColor: m.color }
+                : { borderColor: 'rgba(0,66,154,0.15)' }
+            }
+          >
+            {m.label}
+            {mode === m.id && <Check size={12} />}
+          </button>
+        ))}
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Belgi matni" hint="Yuqori navigatsiyada nuqta yonida ko‘rinadi.">
+          <TextInput
+            value={label}
+            onChange={(v) => updateClinicStatus({ label: v })}
+            placeholder="Klinika ochiq"
+          />
+        </Field>
+        <Field label="Vaqt / izoh" hint="Masalan: 20:00, 18:00, 08:30 da ochiladi.">
+          <TextInput
+            value={timeText}
+            onChange={(v) => updateClinicHoursStatus(v)}
+            placeholder="20:00"
+          />
+        </Field>
+      </div>
+    </GlassCard>
+  );
+}
+
 function ClinicTab() {
   const { data, updateClinic } = useApp();
   const [open, setOpen] = useState(false);
@@ -1011,6 +1073,8 @@ export default function Admin() {
           </button>
         </div>
       </div>
+
+      <ClinicStatusQuickCard />
 
       <div className="mb-3 flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
         {tabs.map((t) => (

@@ -34,17 +34,44 @@ export function useClinicOpen() {
 }
 
 export function ClinicStatusPill({ compact = false }: { compact?: boolean }) {
-  const { open, nextChange } = useClinicOpen();
+  const { data } = useApp();
+  const { open: autoOpen, nextChange: autoNext } = useClinicOpen();
+  const status = data.clinicStatus ?? { mode: 'auto' as const, label: 'Klinika ochiq' };
+  const mode = status.mode ?? 'auto';
+  const isBreak = mode === 'break';
+  const isOpen = mode === 'auto' ? autoOpen : mode === 'open';
+  const label =
+    (status.label || '').trim() ||
+    (mode === 'open'
+      ? 'Klinika ochiq'
+      : mode === 'break'
+        ? 'Tanaffusda'
+        : mode === 'closed'
+          ? 'Klinika yopiq'
+          : autoOpen
+            ? 'Klinika ochiq'
+            : 'Klinika yopiq');
+  const timeText = (data.clinicHoursStatus || '').trim() || (mode === 'auto' ? autoNext : '');
+
+  const colorClass = isBreak
+    ? 'border-amber-300/60 bg-amber-500/10 text-amber-600'
+    : isOpen
+      ? 'border-teal/25 bg-teal/10 text-teal'
+      : 'border-slate-300/60 bg-slate-500/10 text-slate-500';
+  const dotClass = isBreak
+    ? 'bg-amber-500 text-amber-500'
+    : isOpen
+      ? 'live-dot live-dot-breathe bg-teal text-teal'
+      : 'bg-slate-400 text-slate-400';
+
   return (
     <span
-      className={`inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-3 text-[12px] font-bold ${
-        open ? 'border-teal/25 bg-teal/10 text-teal' : 'border-slate-300/60 bg-slate-500/10 text-slate-500'
-      }`}
-      title={open ? `Klinika ochiq. ${nextChange} da yopiladi.` : `Klinika yopiq. ${nextChange} da ochiladi.`}
+      className={`inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-3 text-[12px] font-bold ${colorClass}`}
+      title={isBreak ? label : isOpen ? `${label}. ${timeText} da yopiladi.` : `${label}. ${timeText} da ochiladi.`}
     >
-      <span className={`live-dot ${open ? 'live-dot-breathe bg-teal text-teal' : 'bg-slate-400 text-slate-400'}`} />
-      {open ? 'Klinika ochiq' : 'Klinika yopiq'}
-      {!compact && <span className="num font-semibold opacity-70">· {nextChange}</span>}
+      <span className={`live-dot ${dotClass}`} />
+      {label}
+      {!compact && timeText && <span className="num font-semibold opacity-70">· {timeText}</span>}
     </span>
   );
 }

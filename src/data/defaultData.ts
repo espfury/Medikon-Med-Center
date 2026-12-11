@@ -422,6 +422,8 @@ export const defaultData: AppData = {
     luxModelUrl: '',
     superLuxModelUrl: '',
   },
+  clinicStatus: { mode: 'auto', label: 'Klinika ochiq' },
+  clinicHoursStatus: '20:00',
 };
 
 export const STATUS_META = {

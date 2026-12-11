@@ -134,6 +134,13 @@ export interface MediaAssets {
   superLuxModelUrl: string;
 }
 
+export interface ClinicStatusState {
+  /** Automatic from working hours, or a forced override chosen in the Admin Portal. */
+  mode: 'auto' | 'open' | 'break' | 'closed';
+  /** Badge label shown in the top navbar (default: “Klinika ochiq”). */
+  label: string;
+}
+
 export interface AppData {
   clinic: ClinicInfo;
   specialties: Specialty[];
@@ -150,6 +157,10 @@ export interface AppData {
   requests: AppointmentRequest[];
   settings: Settings;
   assets: MediaAssets;
+  /** Top navbar clinic status badge control (synced via clinic_state). */
+  clinicStatus: ClinicStatusState;
+  /** Right-side time / note text of the top navbar clinic status badge. */
+  clinicHoursStatus: string;
 }
 
 export interface Room3DAsset {

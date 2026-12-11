@@ -13,6 +13,7 @@ import type {
   Settings,
   Specialty,
   Ward,
+  ClinicStatusState,
 } from '../types';
 import { defaultData } from '../data/defaultData';
 import { LAB_CATALOG_VERSION, LAB_CATEGORIES, LAB_TESTS } from '../data/labCatalog';
@@ -131,12 +132,19 @@ function merge(loaded: AppData | null): AppData {
     labTests: labIsStale ? structuredClone(LAB_TESTS) : loaded.labTests,
     labCatalogVersion: LAB_CATALOG_VERSION,
     requests: loaded.requests || [],
+    clinicStatus: {
+      mode: (loaded.clinicStatus as ClinicStatusState | undefined)?.mode || 'auto',
+      label: (loaded.clinicStatus as ClinicStatusState | undefined)?.label || 'Klinika ochiq',
+    },
+    clinicHoursStatus: loaded.clinicHoursStatus || '20:00',
   };
 }
 
 interface AppContextValue {
   data: AppData;
   updateClinic: (patch: Partial<ClinicInfo>) => void;
+  updateClinicStatus: (patch: Partial<ClinicStatusState>) => void;
+  updateClinicHoursStatus: (value: string) => void;
   saveDoctor: (doctor: Doctor) => void;
   deleteDoctor: (id: string) => void;
   saveSpecialty: (specialty: Specialty) => void;
@@ -492,6 +500,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [commit],
   );
 
+  const updateClinicStatus = useCallback(
+    (patch: Partial<ClinicStatusState>) => {
+      const d = dataRef.current;
+      commit({
+        ...d,
+        clinicStatus: { ...d.clinicStatus, ...patch },
+      });
+    },
+    [commit],
+  );
+
+  const updateClinicHoursStatus = useCallback(
+    (value: string) => {
+      const d = dataRef.current;
+      commit({ ...d, clinicHoursStatus: value });
+    },
+    [commit],
+  );
+
   const saveDoctor = useCallback(
     (doctor: Doctor) => {
       const d = dataRef.current;
@@ -729,6 +756,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     () => ({
       data,
       updateClinic,
+      updateClinicStatus,
+      updateClinicHoursStatus,
       saveDoctor,
       deleteDoctor,
       setDoctorStatus,
@@ -762,6 +791,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       cloudError,
       forceSync,
       updateClinic,
+      updateClinicStatus,
+      updateClinicHoursStatus,
       saveDoctor,
       deleteDoctor,
       setDoctorStatus,
