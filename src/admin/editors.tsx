@@ -10,6 +10,7 @@ import type {
   InstagramVideo,
   LabCategory,
   LabTest,
+  Specialty,
   Ward,
 } from '../types';
 import { Field, ImageUpload, NumberInput, PriceInput, SwitchRow, TextArea, TextInput } from './fields';
@@ -385,6 +386,93 @@ export function LabCategoryEditor({
                 const msg = `“${category.name}” kategoriyasi va uning ${testCount} ta tahlili o‘chirilsinmi?`;
                 if (confirm(msg)) {
                   deleteLabCategory(category.id);
+                  onClose();
+                }
+              }}
+              className="inline-flex items-center gap-1.5 rounded-2xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-[13.5px] font-bold text-red-500"
+            >
+              <Trash2 size={14} /> O‘chirish
+            </button>
+          ) : (
+            <span />
+          )}
+          <div className="flex gap-2">
+            <button onClick={onClose} className="btn-ghost !py-2.5 !text-[13.5px]">Bekor qilish</button>
+            <button onClick={save} className="btn-primary !py-2.5 !text-[13.5px]">
+              <Save size={14} /> Saqlash
+            </button>
+          </div>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+export function SpecialtyEditor({
+  open,
+  specialty,
+  onClose,
+}: {
+  open: boolean;
+  specialty: Specialty | null;
+  onClose: () => void;
+}) {
+  const { data, saveSpecialty, deleteSpecialty } = useApp();
+  const [form, setForm] = useState<Specialty>(
+    specialty ?? { id: '', name: '', short: '' },
+  );
+
+  useEffect(() => {
+    setForm(specialty ?? { id: '', name: '', short: '' });
+  }, [open, specialty]);
+
+  const save = () => {
+    if (!form.name.trim()) return alert('Kategoriya (yo‘nalish) nomini kiriting.');
+    saveSpecialty({
+      ...form,
+      name: form.name.trim(),
+      short: (form.short || form.name.trim().slice(0, 10)).trim(),
+      id: form.id || `spec-${Date.now()}`,
+    });
+    onClose();
+  };
+
+  const doctorCount = specialty ? data.doctors.filter((d) => d.specialtyId === specialty.id).length : 0;
+
+  return (
+    <Modal open={open} onClose={onClose} maxWidth="max-w-lg">
+      <div className="max-h-[85vh] overflow-y-auto p-5 sm:p-6">
+        <h3 className="pr-10 text-[17px] font-extrabold text-slate-900">
+          {specialty ? 'Yo‘nalishni tahrirlash' : 'Yangi yo‘nalish (kategoriya)'}
+        </h3>
+
+        <div className="mt-4 space-y-3">
+          <Field label="Nomi (Uzbekcha)">
+            <TextInput
+              value={form.name}
+              onChange={(v) => setForm((f) => ({ ...f, name: v }))}
+              placeholder="Kardiologiya"
+            />
+          </Field>
+          <Field label="Qisqartma (filtr tugmasida)" hint="Bo‘sh qolsa nomdan olinadi.">
+            <TextInput
+              value={form.short}
+              onChange={(v) => setForm((f) => ({ ...f, short: v }))}
+              placeholder="Kardio"
+            />
+          </Field>
+        </div>
+
+        <div className="mt-5 flex items-center justify-between gap-2">
+          {specialty ? (
+            <button
+              onClick={() => {
+                const msg =
+                  doctorCount > 0
+                    ? `“${specialty.name}” yo‘nalishi o‘chiriladi. ${doctorCount} ta shifokor boshqa yo‘nalishga o‘tkaziladi. Davom etasizmi?`
+                    : `“${specialty.name}” yo‘nalishi o‘chirilsinmi?`;
+                if (confirm(msg)) {
+                  deleteSpecialty(specialty.id);
                   onClose();
                 }
               }}

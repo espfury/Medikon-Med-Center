@@ -35,12 +35,14 @@ import type {
   Infographic,
   InstagramVideo,
   LabCategory,
+  Specialty,
   LabTest,
   Ward,
 } from '../types';
 import {
   ClinicEditor,
   DoctorEditor,
+  SpecialtyEditor,
   InfographicEditor,
   INFOGRAPHIC_TEMPLATES,
   LabCategoryEditor,
@@ -147,6 +149,8 @@ function DoctorsTab() {
   const [editing, setEditing] = useState<Doctor | null>(null);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const [specEditing, setSpecEditing] = useState<Specialty | null>(null);
+  const [specOpen, setSpecOpen] = useState(false);
 
   const list = data.doctors.filter((d) =>
     (d.name + specialtyName(data.specialties, d.specialtyId)).toLowerCase().includes(query.toLowerCase()),
@@ -154,6 +158,39 @@ function DoctorsTab() {
 
   return (
     <div>
+      <GlassCard className="mb-4 p-4">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="text-[15px] font-extrabold text-slate-900">Yo‘nalishlar (kategoriyalar)</div>
+          <button
+            onClick={() => {
+              setSpecEditing(null);
+              setSpecOpen(true);
+            }}
+            className="btn-ghost !py-2 !text-[13px]"
+          >
+            <Plus size={13} /> Yangi yo‘nalish
+          </button>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {data.specialties.map((s) => (
+            <button
+              key={s.id}
+              onClick={() => {
+                setSpecEditing(s);
+                setSpecOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full border border-brand/15 bg-white px-3 py-1.5 text-[13px] font-semibold text-brand"
+            >
+              {s.name}
+              <Pencil size={11} />
+            </button>
+          ))}
+          {data.specialties.length === 0 && (
+            <span className="text-[12.5px] text-slate-400">Yo‘nalish yo‘q.</span>
+          )}
+        </div>
+      </GlassCard>
+
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="relative max-w-xs flex-1">
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -240,6 +277,7 @@ function DoctorsTab() {
       </div>
 
       <DoctorEditor open={open} doctor={editing} onClose={() => setOpen(false)} />
+      <SpecialtyEditor open={specOpen} specialty={specEditing} onClose={() => setSpecOpen(false)} />
     </div>
   );
 }

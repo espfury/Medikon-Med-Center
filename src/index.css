@@ -105,17 +105,15 @@ h4,
 
 @layer components {
   .glass {
-    background: rgba(255, 255, 255, 0.72);
-    backdrop-filter: blur(20px) saturate(180%);
-    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    background: rgba(255, 255, 255, 0.92);
     border: 1px solid rgba(0, 66, 154, 0.12);
     box-shadow: 0 8px 32px rgba(0, 66, 154, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.9);
     transition: background-color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
   }
   .glass-strong {
-    background: rgba(255, 255, 255, 0.88);
-    backdrop-filter: blur(28px) saturate(180%);
-    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(12px) saturate(140%);
+    -webkit-backdrop-filter: blur(12px) saturate(140%);
     border: 1px solid rgba(0, 66, 154, 0.12);
     box-shadow: 0 18px 60px rgba(0, 66, 154, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.9);
     transition: background-color 0.3s ease, border-color 0.3s ease;
@@ -148,12 +146,12 @@ h4,
 
 /* ---------------- Dark mode surface remapping ---------------- */
 .dark .glass {
-  background: rgba(13, 24, 43, 0.72);
+  background: rgba(15, 23, 42, 0.88);
   border-color: rgba(126, 163, 216, 0.16);
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 .dark .glass-strong {
-  background: rgba(14, 24, 41, 0.92);
+  background: rgba(15, 23, 42, 0.88);
   border-color: rgba(126, 163, 216, 0.18);
   box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
@@ -582,4 +580,52 @@ h4,
 .medikon-toast.show {
   opacity: 1;
   transform: translate(-50%, 0);
+}
+
+/* Pause every CSS animation while the tab is hidden to free the main thread. */
+html.is-doc-hidden *,
+html.is-doc-hidden *::before,
+html.is-doc-hidden *::after {
+  animation-play-state: paused !important;
+}
+
+/* Part 21: smooth glowing logo intro splash */
+.medikon-intro-aura {
+  position: absolute;
+  inset: -40px;
+  border-radius: 999px;
+  background: radial-gradient(circle at 50% 50%, rgba(0, 156, 119, 0.35) 0%, rgba(0, 66, 154, 0.28) 35%, transparent 70%);
+  filter: blur(24px);
+  transform: scale(0.6);
+  opacity: 0;
+  animation: medikonIntroAura 1.2s ease-out forwards;
+  will-change: transform, opacity;
+  pointer-events: none;
+}
+.medikon-intro-logo {
+  position: relative;
+  transform: scale(0.82);
+  opacity: 0;
+  animation: medikonIntroLogo 1.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+@keyframes medikonIntroLogo {
+  0% { transform: scale(0.82); opacity: 0; }
+  40% { transform: scale(1); opacity: 1; }
+  70% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(1.04); opacity: 1; }
+}
+@keyframes medikonIntroAura {
+  0% { transform: scale(0.6); opacity: 0; }
+  40% { transform: scale(1); opacity: 0.9; }
+  70% { transform: scale(1.08); opacity: 0.7; }
+  100% { transform: scale(1.12); opacity: 0.55; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .medikon-intro-aura,
+  .medikon-intro-logo {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
 }

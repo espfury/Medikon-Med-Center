@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { memo, useId } from 'react';
 import { CARDIAC_PERIOD } from '../utils/heartbeat';
 
 const TRACE =
@@ -8,7 +8,7 @@ const TRACE =
 
 /** A calm ECG trace. The bright stroke sweeps in from the left, rests, then
  *  repeats. Under `prefers-reduced-motion` the line stays static and visible. */
-export function EcgTrace({ delay = 0, className = '' }: { delay?: number; className?: string }) {
+export function EcgTraceBase({ delay = 0, className = '' }: { delay?: number; className?: string }) {
   const uid = useId().replace(/:/g, '');
   const gradId = `ecg-grad-${uid}`;
   const clipId = `ecg-clip-${uid}`;
@@ -75,3 +75,5 @@ export function EcgTrace({ delay = 0, className = '' }: { delay?: number; classN
     </svg>
   );
 }
+
+export const EcgTrace = memo(EcgTraceBase);

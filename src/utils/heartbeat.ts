@@ -44,8 +44,14 @@ export function useCardiacBeat(targets: BeatTargets): void {
   useEffect(() => {
     let raf = 0;
     const start = performance.now();
+    let running = !document.hidden;
 
     const frame = (now: number) => {
+      if (document.hidden) {
+        running = false;
+        raf = 0;
+        return;
+      }
       const elapsed = (now - start) / 1000;
       const calm = reduceRef.current;
       const amp = calm ? 0 : cardiacAmplitude(elapsed);
@@ -77,10 +83,26 @@ export function useCardiacBeat(targets: BeatTargets): void {
         el.style.opacity = (0.5 * (1 - progress) ** 1.6 + 0.04).toFixed(3);
       });
 
-      raf = requestAnimationFrame(frame);
+      if (running) raf = requestAnimationFrame(frame);
     };
 
-    raf = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(raf);
+    const onVisibility = () => {
+      if (document.hidden) {
+        running = false;
+        if (raf) cancelAnimationFrame(raf);
+        raf = 0;
+      } else {
+        if (!raf) {
+          running = true;
+          raf = requestAnimationFrame(frame);
+        }
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    if (!document.hidden) raf = requestAnimationFrame(frame);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      if (raf) cancelAnimationFrame(raf);
+    };
   }, []);
 }

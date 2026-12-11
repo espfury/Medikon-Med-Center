@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   CheckCircle2,
@@ -73,7 +73,7 @@ function LabFlow() {
   );
 }
 
-export default function Laboratory() {
+function Laboratory() {
   const { data, addRequest } = useApp();
   const [cat, setCat] = useState('all');
   const [query, setQuery] = useState('');
@@ -601,3 +601,5 @@ export default function Laboratory() {
     </div>
   );
 }
+
+export default memo(Laboratory);

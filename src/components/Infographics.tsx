@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { memo, useEffect, useId, useState } from 'react';
 import { Maximize2, Minus, Plus, RotateCcw } from 'lucide-react';
 import type { Infographic, InfographicTemplate } from '../types';
 import { GlassCard, Modal, Reveal } from './ui';
@@ -275,7 +275,7 @@ function Lightbox({
   );
 }
 
-export function InfographicsShowcase({ items }: { items: Infographic[] }) {
+export function InfographicsShowcaseBase({ items }: { items: Infographic[] }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const active = items.find((x) => x.id === openId) ?? null;
 
@@ -297,7 +297,7 @@ export function InfographicsShowcase({ items }: { items: Infographic[] }) {
                   <div className="h-full w-full transition-transform duration-500 group-hover:scale-[1.03]">
                     <InfographicArt template={item.template} title={item.title} image={item.image} />
                   </div>
-                  <span className="absolute right-2.5 top-2.5 flex h-8 w-8 items-center justify-center rounded-full border border-white/50 bg-white/75 text-brand opacity-0 backdrop-blur-md transition-opacity duration-300 group-hover:opacity-100">
+                  <span className="absolute right-2.5 top-2.5 flex h-8 w-8 items-center justify-center rounded-full border border-white/50 bg-white/75 text-brand opacity-0  transition-opacity duration-300 group-hover:opacity-100">
                     <Maximize2 size={14} />
                   </span>
                 </div>
@@ -317,3 +317,5 @@ export function InfographicsShowcase({ items }: { items: Infographic[] }) {
     </div>
   );
 }
+
+export const InfographicsShowcase = memo(InfographicsShowcaseBase);

@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion, useReducedMotion, useScroll, useTransform } from 'framer-motion';
 import {
@@ -42,14 +43,35 @@ function randomBpm() {
   return 75 + Math.floor(Math.random() * 15);
 }
 
-export default function Home() {
+function Home() {
   const { data, updateAssets } = useApp();
+  const mapRef = useRef<HTMLDivElement>(null);
+  const [mapNear, setMapNear] = useState(false);
+  useEffect(() => {
+    const el = mapRef.current;
+    if (!el || mapNear) return;
+    const obs = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setMapNear(true);
+          obs.disconnect();
+        }
+      },
+      { rootMargin: '300px' },
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [mapNear]);
   const { openBooking } = useAccount();
   const navigate = useNavigate();
   const [activeId, setActiveId] = useState<string | null>(null);
-  const [bpm, setBpm] = useState(randomBpm);
+  const bpmRef = useRef<HTMLSpanElement>(null);
   useEffect(() => {
-    const id = window.setInterval(() => setBpm(randomBpm()), 4000);
+    const update = () => {
+      if (bpmRef.current) bpmRef.current.textContent = `${75 + Math.floor(Math.random() * 15)} zarb/daq`;
+    };
+    update();
+    const id = window.setInterval(update, 4000);
     return () => window.clearInterval(id);
   }, []);
   const reduce = useReducedMotion();
@@ -91,7 +113,7 @@ export default function Home() {
             transition={{ duration: 0.5 }}
             style={{ y: heroContentLift }}
           >
-            <div className="inline-flex items-center gap-2 rounded-full border border-teal/20 bg-white/70 px-3.5 py-1.5 text-[12.5px] font-bold uppercase tracking-wider text-teal backdrop-blur">
+            <div className="inline-flex items-center gap-2 rounded-full border border-teal/20 bg-white/70 px-3.5 py-1.5 text-[12.5px] font-bold uppercase tracking-wider text-teal ">
               <span className="live-dot live-dot-breathe bg-teal text-teal" /> Urganch · Medikon Med Center
             </div>
             <h1 className="display mt-4 text-[30px] uppercase leading-[1.06] text-slate-900 sm:text-[46px] dark:text-[#F1F6FD]">
@@ -135,7 +157,7 @@ export default function Home() {
               <div className="mt-1 rounded-2xl border border-brand/10 bg-white/60 px-3 py-1.5 dark:border-white/10 dark:bg-white/5">
                 <div className="flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-teal">
                   <span>Yurak ritmi</span>
-                  <span className="num tracking-normal text-slate-400">{bpm} zarb/daq</span>
+                  <span ref={bpmRef} className="num tracking-normal text-slate-400">86 zarb/daq</span>
                 </div>
                 <EcgTrace delay={0.6} className="!h-9" />
               </div>
@@ -481,15 +503,21 @@ export default function Home() {
           </GlassCard>
 
           <GlassCard className="overflow-hidden p-0">
-            <div className="h-[340px] w-full bg-surface sm:h-[420px]">
-              <iframe
-                title="Medikon Med Center xaritasi"
-                src={data.clinic.mapEmbed}
-                className="h-full w-full border-0"
-                allowFullScreen
-                loading="lazy"
-                referrerPolicy="no-referrer-when-downgrade"
-              />
+            <div ref={mapRef} className="h-[340px] w-full bg-surface sm:h-[420px]">
+              {mapNear && data.clinic.mapEmbed ? (
+                <iframe
+                  title="Medikon Med Center xaritasi"
+                  src={data.clinic.mapEmbed}
+                  className="h-full w-full border-0"
+                  allowFullScreen
+                  loading="lazy"
+                  referrerPolicy="no-referrer-when-downgrade"
+                />
+              ) : (
+                <div className="flex h-full w-full items-center justify-center text-[13px] font-semibold text-slate-500">
+                  Xarita yuklanmoqda…
+                </div>
+              )}
             </div>
           </GlassCard>
         </div>
@@ -519,3 +547,5 @@ export default function Home() {
     </div>
   );
 }
+
+export default memo(Home);

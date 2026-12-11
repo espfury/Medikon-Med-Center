@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { memo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { CalendarClock, Search, SlidersHorizontal, Wallet, X } from 'lucide-react';
@@ -9,7 +10,7 @@ import { DoctorModal } from '../components/DoctorModal';
 import { STATUS_META } from '../data/defaultData';
 import type { Doctor, DoctorStatus } from '../types';
 
-export default function Doctors() {
+function Doctors() {
   const { data } = useApp();
   const { openBooking } = useAccount();
   const [params, setParams] = useSearchParams();
@@ -26,8 +27,8 @@ export default function Doctors() {
   }, [params]);
 
   const specialties = useMemo(
-    () => data.specialties.filter((s) => data.doctors.some((d) => d.specialtyId === s.id)),
-    [data.specialties, data.doctors],
+    () => data.specialties,
+    [data.specialties],
   );
 
   const filtered = useMemo(() => {
@@ -211,3 +212,5 @@ export default function Doctors() {
     </div>
   );
 }
+
+export default memo(Doctors);

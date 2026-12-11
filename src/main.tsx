@@ -7,6 +7,12 @@ import './index.css';
 
 loadSavedFont();
 
+const syncDocVisibility = () => {
+  document.documentElement.classList.toggle('is-doc-hidden', document.hidden);
+};
+syncDocVisibility();
+document.addEventListener('visibilitychange', syncDocVisibility);
+
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <ThemeProvider>

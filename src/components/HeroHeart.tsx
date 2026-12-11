@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { memo, useRef } from 'react';
 import { motion, useReducedMotion, useScroll, useTransform } from 'framer-motion';
 import { Activity, Clock3, FlaskConical, Heart, Stethoscope } from 'lucide-react';
 import { useApp } from '../context/AppContext';
@@ -50,7 +50,7 @@ const callouts: Callout[] = [
 ];
 
 /** Central heart emblem with orbital rings and floating glass callouts. */
-export function HeroHeart() {
+export function HeroHeartBase() {
   const { data } = useApp();
   const reduce = useReducedMotion();
   const { scrollY } = useScroll();
@@ -108,7 +108,7 @@ export function HeroHeart() {
         />
         <div
           ref={core}
-          className="heart-core relative flex h-[150px] w-[150px] flex-col items-center justify-center rounded-[38px] border border-brand/15 bg-white/85 shadow-[0_20px_60px_rgba(0,66,154,0.22)] backdrop-blur-xl dark:border-white/15 dark:bg-[#0E1A2C]/85"
+          className="heart-core relative flex h-[150px] w-[150px] flex-col items-center justify-center rounded-[38px] border border-brand/15 bg-white/92 shadow-[0_20px_60px_rgba(0,66,154,0.22)] dark:border-white/15 dark:bg-[#0F172A]/92"
         >
           <img src={logo} alt={data.clinic.name} className="h-16 w-16 object-contain" />
           <div className="mt-2 flex items-center gap-1.5 text-[11.5px] font-extrabold uppercase tracking-[0.18em] text-teal">
@@ -134,7 +134,7 @@ export function HeroHeart() {
           transition={{ duration: 6.5, repeat: Infinity, ease: 'easeInOut', delay: c.delay }}
         >
           <div
-            className={`flex items-center gap-2 rounded-full border px-3.5 py-2 text-[12.5px] font-semibold shadow-[0_10px_30px_rgba(0,66,154,0.14)] backdrop-blur-xl ${
+            className={`flex items-center gap-2 rounded-full border px-3.5 py-2 text-[12.5px] font-semibold shadow-[0_10px_30px_rgba(0,66,154,0.14)] ${
               c.tone === 'teal'
                 ? 'border-teal/25 bg-white/85 text-teal dark:border-teal/30 dark:bg-[#0E1A2C]/85'
                 : 'border-brand/15 bg-white/85 text-brand dark:border-white/15 dark:bg-[#0E1A2C]/85 dark:text-[#8FBCF5]'
@@ -151,3 +151,5 @@ export function HeroHeart() {
     </div>
   );
 }
+
+export const HeroHeart = memo(HeroHeartBase);

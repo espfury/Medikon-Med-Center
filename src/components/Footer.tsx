@@ -6,7 +6,7 @@ import { Logo, LogoWordmark, CopyButton } from './ui';
 export function Footer() {
   const { data } = useApp();
   return (
-    <footer className="relative z-10 mt-20 border-t border-brand/10 bg-surface/80 backdrop-blur-xl dark:border-white/10 dark:bg-[#0A1220]/85">
+    <footer className="relative z-10 mt-20 border-t border-brand/10 bg-surface/80  dark:border-white/10 dark:bg-[#0A1220]/85">
       <div className="section-pad grid gap-8 py-12 sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <LogoWordmark />

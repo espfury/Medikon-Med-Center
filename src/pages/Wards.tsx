@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   BedDouble,
@@ -128,7 +128,7 @@ function WardBlock({ ward }: { ward: Ward }) {
   );
 }
 
-export default function Wards() {
+function Wards() {
   const { data } = useApp();
   const [mode, setMode] = useState<'tabs' | 'compare'>('tabs');
   const [activeId, setActiveId] = useState(data.wards[0]?.id ?? 'lux');
@@ -244,3 +244,5 @@ export default function Wards() {
     </div>
   );
 }
+
+export default memo(Wards);

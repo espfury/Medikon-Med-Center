@@ -1,4 +1,5 @@
 import { Component, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { memo } from 'react';
 import type { ReactNode } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { ContactShadows, OrbitControls, useGLTF } from '@react-three/drei';
@@ -193,7 +194,7 @@ function HotspotDot({
   const { camera } = useThree();
 
   useFrame((state) => {
-    if (!group.current) return;
+    if (document.hidden || !group.current) return;
     group.current.quaternion.copy(camera.quaternion);
     const t = state.clock.elapsedTime;
     const pulse = reduce ? 1 : 1 + Math.sin(t * 3 + position[1] * 2) * 0.16;
@@ -276,7 +277,7 @@ function CameraController({
   }, [key]);
 
   useFrame((_, delta) => {
-    if (settled.current) return;
+    if (document.hidden || settled.current) return;
     const c = controls.current;
     const dt = Math.min(delta, 0.05);
     const k = 1 - Math.pow(0.002, dt);
@@ -307,7 +308,7 @@ function OrbitRing({ dark, reduce }: { dark: boolean; reduce: boolean }) {
   const group = useRef<THREE.Group>(null);
 
   useFrame((_, delta) => {
-    if (reduce || !group.current) return;
+    if (document.hidden || reduce || !group.current) return;
     group.current.rotation.y += Math.min(delta, 0.05) * 0.16;
   });
 
@@ -370,7 +371,7 @@ const STATUS_TONE: Record<'ok' | 'warn' | 'idle' | 'error', { dot: string; icon:
   error: { dot: 'bg-red-500', icon: <TriangleAlert size={13} className="text-red-500" /> },
 };
 
-export function HumanBody3D({
+export function HumanBody3DBase({
   hotspots,
   activeId,
   onSelect,
@@ -547,7 +548,7 @@ export function HumanBody3D({
         </Canvas>
 
         <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3">
-          <span className="pointer-events-auto rounded-full border border-brand/10 bg-white/85 px-3.5 py-1.5 text-[14px] font-semibold text-slate-500 backdrop-blur-md dark:border-white/10 dark:bg-white/10 dark:text-slate-300">
+          <span className="pointer-events-auto rounded-full border border-brand/10 bg-white/85 px-3.5 py-1.5 text-[14px] font-semibold text-slate-500  dark:border-white/10 dark:bg-white/10 dark:text-slate-300">
             Aylantirish uchun bosing va torting
           </span>
           <div className="pointer-events-auto flex gap-1.5">
@@ -557,7 +558,7 @@ export function HumanBody3D({
                   setDraft(modelUrl === PROCEDURAL_MODEL ? '' : modelUrl ?? '');
                   setLinkOpen((v) => !v);
                 }}
-                className="flex h-10 w-10 items-center justify-center rounded-xl border border-brand/10 bg-white/85 text-brand backdrop-blur-md transition hover:bg-white dark:border-white/10 dark:bg-white/10 dark:text-[#8FBCF5]"
+                className="flex h-10 w-10 items-center justify-center rounded-xl border border-brand/10 bg-white/85 text-brand  transition hover:bg-white dark:border-white/10 dark:bg-white/10 dark:text-[#8FBCF5]"
                 aria-label="3D manba havolasini o‘zgartirish"
                 title="3D manba havolasi"
               >
@@ -566,21 +567,21 @@ export function HumanBody3D({
             )}
             <button
               onClick={() => setZoom((z) => Math.min(1.7, +(z + 0.2).toFixed(2)))}
-              className="flex h-10 w-10 items-center justify-center rounded-xl border border-brand/10 bg-white/85 text-brand backdrop-blur-md transition hover:bg-white dark:border-white/10 dark:bg-white/10 dark:text-[#8FBCF5]"
+              className="flex h-10 w-10 items-center justify-center rounded-xl border border-brand/10 bg-white/85 text-brand  transition hover:bg-white dark:border-white/10 dark:bg-white/10 dark:text-[#8FBCF5]"
               aria-label="Yaqinlashtirish"
             >
               <ZoomIn size={16} />
             </button>
             <button
               onClick={() => setZoom((z) => Math.max(0.7, +(z - 0.2).toFixed(2)))}
-              className="flex h-10 w-10 items-center justify-center rounded-xl border border-brand/10 bg-white/85 text-brand backdrop-blur-md transition hover:bg-white dark:border-white/10 dark:bg-white/10 dark:text-[#8FBCF5]"
+              className="flex h-10 w-10 items-center justify-center rounded-xl border border-brand/10 bg-white/85 text-brand  transition hover:bg-white dark:border-white/10 dark:bg-white/10 dark:text-[#8FBCF5]"
               aria-label="Uzoqlashtirish"
             >
               <ZoomOut size={16} />
             </button>
             <button
               onClick={reset}
-              className="flex h-10 w-10 items-center justify-center rounded-xl border border-brand/10 bg-white/85 text-brand backdrop-blur-md transition hover:bg-white dark:border-white/10 dark:bg-white/10 dark:text-[#8FBCF5]"
+              className="flex h-10 w-10 items-center justify-center rounded-xl border border-brand/10 bg-white/85 text-brand  transition hover:bg-white dark:border-white/10 dark:bg-white/10 dark:text-[#8FBCF5]"
               aria-label="Umumiy ko‘rinishga qaytish"
               title="Umumiy ko‘rinishga qaytish"
             >
@@ -592,12 +593,12 @@ export function HumanBody3D({
         {active ? (
           <button
             onClick={reset}
-            className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full border border-brand/15 bg-white/90 px-3.5 py-2 text-[14px] font-bold text-brand shadow-sm backdrop-blur-md transition hover:bg-white dark:border-white/15 dark:bg-[#0E1A2C]/90 dark:text-[#8FBCF5]"
+            className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full border border-brand/15 bg-white/90 px-3.5 py-2 text-[14px] font-bold text-brand shadow-sm  transition hover:bg-white dark:border-white/15 dark:bg-[#0E1A2C]/90 dark:text-[#8FBCF5]"
           >
             <RotateCcw size={13} /> Umumiy ko‘rinishga qaytish
           </button>
         ) : (
-          <div className="pointer-events-none absolute bottom-3 left-3 flex items-center gap-1.5 rounded-full border border-brand/10 bg-white/85 px-3.5 py-1.5 text-[14px] font-semibold text-slate-500 backdrop-blur-md dark:border-white/10 dark:bg-white/10 dark:text-slate-300">
+          <div className="pointer-events-none absolute bottom-3 left-3 flex items-center gap-1.5 rounded-full border border-brand/10 bg-white/85 px-3.5 py-1.5 text-[14px] font-semibold text-slate-500  dark:border-white/10 dark:bg-white/10 dark:text-slate-300">
             <Maximize2 size={12} className="text-teal" /> Qizil nuqtani bosing
           </div>
         )}
@@ -702,3 +703,5 @@ export function HumanBody3D({
     </div>
   );
 }
+
+export const HumanBody3D = memo(HumanBody3DBase);

@@ -1,4 +1,6 @@
-import { Suspense, useEffect, useRef, useState } from 'react';
+import { Component, Suspense, useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+import { memo } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { ContactShadows, OrbitControls, useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
@@ -283,7 +285,7 @@ function CameraRig({ preset }: { preset: RoomPreset }) {
   }, [preset]);
 
   useFrame(() => {
-    if (!animating.current) return;
+    if (document.hidden || !animating.current) return;
     camera.position.lerp(pos.current, 0.06);
     if (controls.current) {
       controls.current.target.lerp(target.current, 0.08);
@@ -313,12 +315,29 @@ function CameraRig({ preset }: { preset: RoomPreset }) {
   );
 }
 
-function GlbRoom({ url }: { url: string }) {
-  const { scene } = useGLTF(url);
-  return <primitive object={scene} />;
+class RoomModelBoundary extends Component<
+  { fallback: ReactNode; children: ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
 }
 
-export function Room3D({
+function GlbRoom({ url }: { url: string }) {
+  try {
+    const { scene } = useGLTF(url);
+    return <primitive object={scene} />;
+  } catch {
+    return null;
+  }
+}
+
+export function Room3DBase({
   variant,
   embedded = false,
   modelUrl,
@@ -331,11 +350,35 @@ export function Room3D({
   const [resetKey, setResetKey] = useState(0);
   const { theme } = useTheme();
   const dark = theme === 'dark';
+  const shell = useRef<HTMLDivElement>(null);
+  const [nearView, setNearView] = useState(false);
+
+  useEffect(() => {
+    const el = shell.current;
+    if (!el || nearView) return;
+    const obs = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setNearView(true);
+          obs.disconnect();
+        }
+      },
+      { rootMargin: '300px' },
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [nearView]);
 
   return (
     <div
+      ref={shell}
       className={`relative overflow-hidden rounded-3xl border border-brand/10 bg-surface transition-colors duration-300 dark:border-white/10 ${embedded ? 'h-[340px]' : 'h-[420px] sm:h-[480px]'}`}
     >
+      {!nearView ? (
+        <div className="flex h-full w-full items-center justify-center text-[13px] font-semibold text-slate-500">
+          3D ko‘rinish yuklanmoqda…
+        </div>
+      ) : (
       <Canvas
         key={resetKey}
         camera={{ position: PRESETS.overview.position, fov: 42 }}
@@ -360,13 +403,22 @@ export function Room3D({
         <pointLight position={[2.6, 1.4, 1.8]} intensity={0.5} color="#DCEBFA" />
 
         <Suspense fallback={null}>
-          {modelUrl ? <GlbRoom url={modelUrl} /> : <Room variant={variant} dark={dark} />}
+          {modelUrl && /^https?:\/\//.test(modelUrl) ? (
+            <RoomModelBoundary fallback={<Room variant={variant} dark={dark} />}>
+              <GlbRoom url={modelUrl} />
+            </RoomModelBoundary>
+          ) : (
+            <Room variant={variant} dark={dark} />
+          )}
           <ContactShadows position={[0, 0.002, 0]} opacity={dark ? 0.4 : 0.25} scale={9} blur={2.4} far={4} color={dark ? '#000000' : '#00429A'} />
         </Suspense>
 
         <CameraRig preset={preset} />
       </Canvas>
+      )}
 
+      {nearView && (
+      <>
       <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-wrap items-center justify-center gap-1.5 p-3">
         {(Object.keys(PRESETS) as RoomPreset[]).map((key) => (
           <button
@@ -375,7 +427,7 @@ export function Room3D({
               if (key === preset) setResetKey((k) => k + 1);
               else setPreset(key);
             }}
-            className={`pointer-events-auto inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-[12.5px] font-semibold backdrop-blur-md transition ${
+            className={`pointer-events-auto inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-[12.5px] font-semibold  transition ${
               preset === key
                 ? 'bg-brand text-white shadow-[0_6px_18px_rgba(0,66,154,0.25)]'
                 : 'border border-brand/10 bg-white/85 text-slate-600 hover:text-brand'
@@ -386,9 +438,13 @@ export function Room3D({
           </button>
         ))}
       </div>
-      <div className="pointer-events-none absolute left-3 top-3 rounded-full border border-brand/10 bg-white/85 px-3 py-1 text-[12px] font-semibold uppercase tracking-wider text-slate-500 backdrop-blur-md">
+      <div className="pointer-events-none absolute left-3 top-3 rounded-full border border-brand/10 bg-white/85 px-3 py-1 text-[12px] font-semibold uppercase tracking-wider text-slate-500 ">
         {variant === 'superlux' ? 'Super Lux · 3D' : 'Lux · 3D'} ko‘rinish
       </div>
+      </>
+      )}
     </div>
   );
 }
+
+export const Room3D = memo(Room3DBase);

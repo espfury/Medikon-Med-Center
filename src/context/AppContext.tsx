@@ -11,6 +11,7 @@ import type {
   LabTest,
   MediaAssets,
   Settings,
+  Specialty,
   Ward,
 } from '../types';
 import { defaultData } from '../data/defaultData';
@@ -138,6 +139,8 @@ interface AppContextValue {
   updateClinic: (patch: Partial<ClinicInfo>) => void;
   saveDoctor: (doctor: Doctor) => void;
   deleteDoctor: (id: string) => void;
+  saveSpecialty: (specialty: Specialty) => void;
+  deleteSpecialty: (id: string, replacementId?: string) => void;
   setDoctorStatus: (id: string, status: Doctor['status']) => void;
   saveLabTest: (test: LabTest) => void;
   deleteLabTest: (id: string) => void;
@@ -567,6 +570,41 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [commit],
   );
 
+  const saveSpecialty = useCallback(
+    (specialty: Specialty) => {
+      const d = dataRef.current;
+      const exists = d.specialties.some((x) => x.id === specialty.id);
+      commit({
+        ...d,
+        specialties: exists
+          ? d.specialties.map((x) => (x.id === specialty.id ? specialty : x))
+          : [...d.specialties, specialty],
+      });
+    },
+    [commit],
+  );
+
+  const deleteSpecialty = useCallback(
+    (id: string, replacementId?: string) => {
+      const d = dataRef.current;
+      const remaining = d.specialties.filter((x) => x.id !== id);
+      const fallback = replacementId && remaining.some((x) => x.id === replacementId)
+        ? replacementId
+        : remaining[0]?.id;
+      commit({
+        ...d,
+        specialties: remaining,
+        doctors: fallback
+          ? d.doctors.map((x) => (x.specialtyId === id ? { ...x, specialtyId: fallback } : x))
+          : d.doctors,
+        hotspots: d.hotspots.map((x) =>
+          x.specialtyId === id && fallback ? { ...x, specialtyId: fallback } : x,
+        ),
+      });
+    },
+    [commit],
+  );
+
   const saveWard = useCallback(
     (ward: Ward) => {
       const d = dataRef.current;
@@ -698,6 +736,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       deleteLabTest,
       saveLabCategory,
       deleteLabCategory,
+      saveSpecialty,
+      deleteSpecialty,
       saveWard,
       saveVideo,
       deleteVideo,
@@ -729,6 +769,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       deleteLabTest,
       saveLabCategory,
       deleteLabCategory,
+      saveSpecialty,
+      deleteSpecialty,
       saveWard,
       saveVideo,
       deleteVideo,

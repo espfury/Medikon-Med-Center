@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { IntroSplash } from './components/IntroSplash';
 import type { ReactNode } from 'react';
 import { HashRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { AppProvider, useApp } from './context/AppContext';
@@ -95,23 +96,15 @@ function Shell() {
 }
 
 /**
- * Holds the first paint until the cloud row is read.
- * A new phone or Incognito window therefore never shows default data first.
+ * Hydrates from localStorage immediately; cloud sync continues in the
+ * background. No blocking loading screen is shown to visitors.
  */
 function CloudBoot({ children }: { children: ReactNode }) {
-  const { cloudReady } = useApp();
-  if (cloudReady) return <>{children}</>;
-  return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-white">
-      <img src="/medikon-logo-icon.png" alt="Medikon Med Center" className="h-14 w-auto" />
-      <div className="text-[13px] font-semibold text-brand">
-        Ma’lumotlar bulut bazasidan yuklanmoqda…
-      </div>
-    </div>
-  );
+  return <>{children}</>;
 }
 
 export default function App() {
+  const [introDone, setIntroDone] = useState(false);
   return (
     <AppProvider>
       <AccountProvider>
@@ -120,6 +113,7 @@ export default function App() {
             <Shell />
           </HashRouter>
         </CloudBoot>
+        {!introDone && <IntroSplash onDone={() => setIntroDone(true)} />}
       </AccountProvider>
     </AppProvider>
   );

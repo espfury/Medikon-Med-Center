@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Instagram, Play } from 'lucide-react';
 import type { InstagramVideo } from '../types';
 import { GlassCard } from './ui';
@@ -35,11 +36,11 @@ function ReelCard({ video, index }: { video: InstagramVideo; index: number }) {
 
           <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_bottom,rgba(4,16,32,0.30)_0%,rgba(4,16,32,0)_35%,rgba(4,16,32,0.10)_58%,rgba(4,16,32,0.82)_100%)]" />
 
-          <div className="absolute left-2.5 top-2.5 flex items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-2.5 py-1 text-[11.5px] font-bold text-white backdrop-blur-md">
+          <div className="absolute left-2.5 top-2.5 flex items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-2.5 py-1 text-[11.5px] font-bold text-white ">
             <Instagram size={11} /> Reels
           </div>
 
-          <span className="absolute left-1/2 top-1/2 flex h-12 w-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-white/40 bg-white/25 text-white shadow-[0_8px_28px_rgba(0,0,0,0.28)] backdrop-blur-md transition-all duration-300 group-hover:scale-110 group-hover:bg-white/35">
+          <span className="absolute left-1/2 top-1/2 flex h-12 w-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-white/40 bg-white/25 text-white shadow-[0_8px_28px_rgba(0,0,0,0.28)]  transition-all duration-300 group-hover:scale-110 group-hover:bg-white/35">
             <Play size={18} className="ml-0.5" fill="currentColor" />
           </span>
 
@@ -57,7 +58,7 @@ function ReelCard({ video, index }: { video: InstagramVideo; index: number }) {
   );
 }
 
-export function InstagramFeed({ videos, profileUrl }: { videos: InstagramVideo[]; profileUrl: string }) {
+export function InstagramFeedBase({ videos, profileUrl }: { videos: InstagramVideo[]; profileUrl: string }) {
   const profile = profileUrl?.trim() || FALLBACK_PROFILE;
   if (videos.length === 0) return null;
 
@@ -85,3 +86,5 @@ export function InstagramFeed({ videos, profileUrl }: { videos: InstagramVideo[]
     </div>
   );
 }
+
+export const InstagramFeed = memo(InstagramFeedBase);
