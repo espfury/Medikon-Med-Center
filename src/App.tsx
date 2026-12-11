@@ -2,6 +2,11 @@ import { useEffect } from 'react';
 import type { ReactNode } from 'react';
 import { HashRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { AppProvider, useApp } from './context/AppContext';
+import { AccountProvider } from './context/AccountContext';
+import { AuthModal } from './components/AuthModal';
+import { OnboardingModal } from './components/OnboardingModal';
+import { BookingModal } from './components/BookingModal';
+import { ProfileDrawer } from './components/ProfileDrawer';
 import { resolveTabLogo, syncBrandTab } from './utils/favicon';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
@@ -81,6 +86,10 @@ function Shell() {
         </Routes>
       </main>
       <Footer />
+      <AuthModal />
+      <OnboardingModal />
+      <BookingModal />
+      <ProfileDrawer />
     </div>
   );
 }
@@ -105,11 +114,13 @@ function CloudBoot({ children }: { children: ReactNode }) {
 export default function App() {
   return (
     <AppProvider>
-      <CloudBoot>
-        <HashRouter>
-          <Shell />
-        </HashRouter>
-      </CloudBoot>
+      <AccountProvider>
+        <CloudBoot>
+          <HashRouter>
+            <Shell />
+          </HashRouter>
+        </CloudBoot>
+      </AccountProvider>
     </AppProvider>
   );
 }

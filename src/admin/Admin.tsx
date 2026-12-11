@@ -23,6 +23,7 @@ import {
   Stethoscope,
   Trash2,
   Upload,
+  Users,
 } from 'lucide-react';
 import { useApp, formatSom, specialtyName } from '../context/AppContext';
 import { DoctorAvatar, GlassCard, StatusPill } from '../components/ui';
@@ -42,6 +43,7 @@ import { Field, ImageUpload, TextInput } from './fields';
 import { applyCustomFont, clearCustomFont, readFontFile, saveCustomFont } from '../utils/font';
 import { DEFAULT_BODY_MODEL_URL, PROCEDURAL_MODEL } from '../utils/modelSource';
 import { CLOUD_STATUS_LABEL, SUPABASE_CONFIGURED } from '../lib/supabase';
+import { RequestsTab, UsersTab, useAdminAppointments } from './patients';
 
 const SESSION_KEY = 'medikon:admin:auth';
 
@@ -54,6 +56,7 @@ type Tab =
   | 'klinika'
   | 'media'
   | 'sorovlar'
+  | 'foydalanuvchilar'
   | 'sozlamalar';
 
 const tabs: { id: Tab; label: string; icon: React.ReactNode }[] = [
@@ -65,6 +68,7 @@ const tabs: { id: Tab; label: string; icon: React.ReactNode }[] = [
   { id: 'klinika', label: 'Klinika', icon: <Building2 size={15} /> },
   { id: 'media', label: 'Media va 3D', icon: <Boxes size={15} /> },
   { id: 'sorovlar', label: "So'rovlar", icon: <Inbox size={15} /> },
+  { id: 'foydalanuvchilar', label: 'Foydalanuvchilar', icon: <Users size={15} /> },
   { id: 'sozlamalar', label: 'Sozlamalar', icon: <KeyRound size={15} /> },
 ];
 
@@ -672,52 +676,6 @@ function MediaTab() {
   );
 }
 
-function RequestsTab() {
-  const { data, updateRequestStatus, deleteRequest } = useApp();
-
-  if (data.requests.length === 0) {
-    return (
-      <GlassCard className="p-10 text-center">
-        <Inbox size={26} className="mx-auto text-slate-300" />
-        <div className="mt-2 text-[15px] font-bold text-slate-700">Hozircha so‘rov yo‘q</div>
-        <p className="mt-1 text-[12.5px] text-slate-500">Shifokor modalidagi forma orqali so‘rovlar shu yerda to‘planadi.</p>
-      </GlassCard>
-    );
-  }
-
-  return (
-    <div className="space-y-2">
-      {data.requests.map((r) => (
-        <GlassCard key={r.id} className="p-3">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <div className="text-[15px] font-extrabold text-slate-900">{r.patientName}</div>
-              <div className="num text-[12.5px] text-slate-500">{r.phone} · {r.preferredTime}</div>
-              <div className="mt-0.5 text-[12.5px] text-slate-400">{r.doctorName}</div>
-            </div>
-            <button onClick={() => deleteRequest(r.id)} className="rounded-xl border border-red-100 bg-red-50 p-2 text-red-400" aria-label="O‘chirish">
-              <Trash2 size={13} />
-            </button>
-          </div>
-          <div className="mt-2 flex flex-wrap gap-1.5 border-t border-brand/10 pt-2">
-            {(['new', 'confirmed', 'done'] as const).map((s) => (
-              <button
-                key={s}
-                onClick={() => updateRequestStatus(r.id, s)}
-                className={`rounded-full border px-2.5 py-1 text-[12px] font-bold ${
-                  r.status === s ? 'border-brand bg-brand text-white' : 'border-brand/10 bg-white/70 text-slate-500'
-                }`}
-              >
-                {s === 'new' ? 'Yangi' : s === 'confirmed' ? 'Tasdiqlangan' : 'Bajarilgan'}
-              </button>
-            ))}
-          </div>
-        </GlassCard>
-      ))}
-    </div>
-  );
-}
-
 function SettingsTab() {
   const { data, saveSettings, resetAll, cloudStatus, cloudError, forceSync } = useApp();
   const [current, setCurrent] = useState('');
@@ -823,8 +781,13 @@ function SettingsTab() {
 export default function Admin() {
   const [auth, setAuth] = useState(() => sessionStorage.getItem(SESSION_KEY) === '1');
   const [tab, setTab] = useState<Tab>('shifokorlar');
-  const { data, cloudStatus, cloudError, forceSync } = useApp();
+  const { cloudStatus, cloudError, forceSync } = useApp();
   const [headerSyncing, setHeaderSyncing] = useState(false);
+  /** Live appointment feed: powers the tab badge and the “So‘rovlar” tab. */
+  const appointmentFeed = useAdminAppointments();
+  const newRequests = appointmentFeed.appointments.filter(
+    (a) => (a.status ?? 'new') === 'new',
+  ).length;
 
   const headerForceSave = async () => {
     setHeaderSyncing(true);
@@ -909,9 +872,13 @@ export default function Admin() {
             }`}
           >
             {t.icon} {t.label}
-            {t.id === 'sorovlar' && data.requests.length > 0 && (
-              <span className={`num rounded-full px-1.5 text-[12px] ${tab === t.id ? 'bg-white/20' : 'bg-teal/10 text-teal'}`}>
-                {data.requests.length}
+            {t.id === 'sorovlar' && appointmentFeed.appointments.length > 0 && (
+              <span
+                className={`num rounded-full px-1.5 text-[12px] ${
+                  tab === t.id ? 'bg-white/20' : newRequests > 0 ? 'bg-teal text-white' : 'bg-teal/10 text-teal'
+                }`}
+              >
+                {newRequests > 0 ? newRequests : appointmentFeed.appointments.length}
               </span>
             )}
           </button>
@@ -926,7 +893,8 @@ export default function Admin() {
         {tab === 'infografika' && <InfographicsTab />}
         {tab === 'klinika' && <ClinicTab />}
         {tab === 'media' && <MediaTab />}
-        {tab === 'sorovlar' && <RequestsTab />}
+        {tab === 'sorovlar' && <RequestsTab feed={appointmentFeed} />}
+        {tab === 'foydalanuvchilar' && <UsersTab />}
         {tab === 'sozlamalar' && <SettingsTab />}
       </div>
     </div>

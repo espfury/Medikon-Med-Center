@@ -20,12 +20,26 @@ const emptyDoctor: Doctor = {
   experience: 5,
   schedule: 'Dushanba – Juma',
   hours: '09:00 – 17:00',
+  workStart: '09:00',
+  workEnd: '17:00',
+  workDays: [1, 2, 3, 4, 5],
   price: 150000,
   photo: '',
   status: 'available',
   bio: '',
   education: '',
 };
+
+/** Monday-first day labels for the working-days selector (0 = Yakshanba). */
+const DAY_CHOICES: { value: number; label: string }[] = [
+  { value: 1, label: 'Du' },
+  { value: 2, label: 'Se' },
+  { value: 3, label: 'Ch' },
+  { value: 4, label: 'Pa' },
+  { value: 5, label: 'Ju' },
+  { value: 6, label: 'Sh' },
+  { value: 0, label: 'Ya' },
+];
 
 export function DoctorEditor({ open, doctor, onClose }: { open: boolean; doctor: Doctor | null; onClose: () => void }) {
   const { data, saveDoctor, deleteDoctor } = useApp();
@@ -74,13 +88,73 @@ export function DoctorEditor({ open, doctor, onClose }: { open: boolean; doctor:
             </Field>
           </div>
 
+          <Field label="Ish kunlari (matn)">
+            <TextInput value={form.schedule} onChange={(v) => set('schedule', v)} placeholder="Dushanba – Juma" />
+          </Field>
+
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Ish kunlari">
-              <TextInput value={form.schedule} onChange={(v) => set('schedule', v)} placeholder="Dushanba – Juma" />
+            <Field label="Ish boshlanishi" hint="Qabul kalendari shu vaqtdan boshlanadi.">
+              <input
+                type="time"
+                value={form.workStart ?? '09:00'}
+                onChange={(e) => {
+                  const start = e.target.value || '09:00';
+                  setForm((f) => ({
+                    ...f,
+                    workStart: start,
+                    hours: `${start} – ${f.workEnd ?? '17:00'}`,
+                  }));
+                }}
+                className="field num !py-2.5 !text-[15px]"
+              />
             </Field>
-            <Field label="Ish vaqti">
-              <TextInput value={form.hours} onChange={(v) => set('hours', v)} placeholder="09:00 – 17:00" />
+            <Field label="Ish tugashi" hint="Oxirgi 30 daqiqalik oraliq shu vaqtdan oldin tugaydi.">
+              <input
+                type="time"
+                value={form.workEnd ?? '17:00'}
+                onChange={(e) => {
+                  const end = e.target.value || '17:00';
+                  setForm((f) => ({
+                    ...f,
+                    workEnd: end,
+                    hours: `${f.workStart ?? '09:00'} – ${end}`,
+                  }));
+                }}
+                className="field num !py-2.5 !text-[15px]"
+              />
             </Field>
+          </div>
+
+          <Field label="Qabul kunlari" hint="Belgilanmagan kun — dam olish kuni (Dam olish kuni deb ko‘rinadi).">
+            <div className="flex flex-wrap gap-1.5">
+              {DAY_CHOICES.map((day) => {
+                const active = (form.workDays ?? []).includes(day.value);
+                return (
+                  <button
+                    key={day.value}
+                    type="button"
+                    onClick={() => {
+                      const current = form.workDays ?? [];
+                      const next = active
+                        ? current.filter((d) => d !== day.value)
+                        : [...current, day.value].sort((a, b) => a - b);
+                      setForm((f) => ({ ...f, workDays: next }));
+                    }}
+                    className={`rounded-xl border px-3 py-1.5 text-[13px] font-bold transition ${
+                      active
+                        ? 'border-teal bg-teal text-white'
+                        : 'border-brand/15 bg-white/70 text-slate-500'
+                    }`}
+                  >
+                    {day.label}
+                  </button>
+                );
+              })}
+            </div>
+          </Field>
+
+          <div className="rounded-2xl border border-brand/10 bg-white/60 px-3 py-2 text-[12.5px] text-slate-500">
+            Saytda ko‘rinadigan ish vaqti: <span className="num font-bold text-slate-700">{form.hours}</span>
           </div>
 
           <Field label="Qabul narxi (so‘m)">

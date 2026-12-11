@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { CalendarClock, Search, SlidersHorizontal, Wallet, X } from 'lucide-react';
 import { useApp, formatSom, specialtyName } from '../context/AppContext';
+import { useAccount } from '../context/AccountContext';
 import { DoctorAvatar, GlassCard, SectionHeading, StatusPill } from '../components/ui';
 import { DoctorModal } from '../components/DoctorModal';
 import { STATUS_META } from '../data/defaultData';
@@ -10,6 +11,7 @@ import type { Doctor, DoctorStatus } from '../types';
 
 export default function Doctors() {
   const { data } = useApp();
+  const { openBooking } = useAccount();
   const [params, setParams] = useSearchParams();
   const [spec, setSpec] = useState<string>(params.get('spec') ?? 'all');
   const [query, setQuery] = useState('');
@@ -205,7 +207,7 @@ export default function Doctors() {
         </GlassCard>
       )}
 
-      <DoctorModal doctor={selected} onClose={closeModal} />
+      <DoctorModal doctor={selected} onClose={closeModal} onBook={openBooking} />
     </div>
   );
 }

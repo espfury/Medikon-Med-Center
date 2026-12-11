@@ -79,18 +79,41 @@ export function cloudErrorMessage(detail: string | null): string {
     : 'Supabase’ga saqlanmadi — internet aloqasini tekshirib, qayta urinib ko‘ring.';
 }
 
+/**
+ * Older cloud records have no workStart/workEnd/workDays.
+ * Fill them from the default doctor with the same id, or from the
+ * “09:00 – 17:00” text of the hours field, so the calendar always works.
+ */
+function fillDoctorHours(doctor: Doctor): Doctor {
+  if (doctor.workStart && doctor.workEnd && Array.isArray(doctor.workDays)) return doctor;
+  const template = defaultData.doctors.find((d) => d.id === doctor.id);
+  const match = /(\d{1,2}:\d{2})\s*[–-]\s*(\d{1,2}:\d{2})/.exec(doctor.hours || '');
+  const pad = (v: string) => (v.length === 4 ? `0${v}` : v);
+  return {
+    ...doctor,
+    workStart: doctor.workStart || template?.workStart || (match ? pad(match[1]) : '09:00'),
+    workEnd: doctor.workEnd || template?.workEnd || (match ? pad(match[2]) : '17:00'),
+    workDays:
+      Array.isArray(doctor.workDays) && doctor.workDays.length > 0
+        ? doctor.workDays
+        : template?.workDays || [1, 2, 3, 4, 5, 6],
+  };
+}
+
 function merge(loaded: AppData | null): AppData {
   if (!loaded) return structuredClone(defaultData);
   const assets = { ...defaultData.assets, ...(loaded.assets || {}) };
   // Older saves had no body source, or pointed at the v2fun share page
   // (which a browser cannot read). Move them to the direct .glb file.
   assets.bodyModelUrl = migrateBodyLink(assets.bodyModelUrl);
+  const doctors = Array.isArray(loaded.doctors) ? loaded.doctors.map(fillDoctorHours) : defaultData.doctors;
   return {
     ...structuredClone(defaultData),
     ...loaded,
     clinic: { ...defaultData.clinic, ...(loaded.clinic || {}) },
     settings: { ...defaultData.settings, ...(loaded.settings || {}) },
     assets,
+    doctors,
     requests: loaded.requests || [],
   };
 }

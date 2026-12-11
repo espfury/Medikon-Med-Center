@@ -20,6 +20,7 @@ import {
   Instagram,
 } from 'lucide-react';
 import { useApp, formatSom, specialtyName } from '../context/AppContext';
+import { useAccount } from '../context/AccountContext';
 import { GlassCard, SectionHeading, CopyButton, StatusPill, Reveal } from '../components/ui';
 import { ClinicStatusPill } from '../components/Navbar';
 import { HeroHeart } from '../components/HeroHeart';
@@ -43,6 +44,7 @@ function randomBpm() {
 
 export default function Home() {
   const { data, updateAssets } = useApp();
+  const { openBooking } = useAccount();
   const navigate = useNavigate();
   const [activeId, setActiveId] = useState<string | null>(null);
   const [bpm, setBpm] = useState(randomBpm);
@@ -107,9 +109,9 @@ export default function Home() {
             </div>
 
             <div className="mt-6 flex flex-wrap items-center gap-3">
-              <Link to="/shifokorlar" className="btn-primary">
+              <button onClick={() => openBooking()} className="btn-primary">
                 Qabulga yozilish <ArrowRight size={17} />
-              </Link>
+              </button>
               <Link to="/laboratoriya" className="btn-ghost">
                 <FlaskConical size={17} /> Analiz narxlari
               </Link>
@@ -508,7 +510,7 @@ export default function Home() {
               </p>
             </div>
             <div className="flex gap-2">
-              <Link to="/shifokorlar" className="btn-primary">Shifokor tanlash</Link>
+              <button onClick={() => openBooking()} className="btn-primary">Qabulga yozilish</button>
               <Link to="/statsionar" className="btn-ghost">Statsionar</Link>
             </div>
           </div>

@@ -13,6 +13,12 @@ export interface Doctor {
   experience: number;
   schedule: string;
   hours: string;
+  /** Working hours start, “HH:MM” — the booking calendar uses these. */
+  workStart?: string;
+  /** Working hours end, “HH:MM”. */
+  workEnd?: string;
+  /** Working days (0 = Yakshanba … 6 = Shanba). Empty/undefined = Du–Sha. */
+  workDays?: number[];
   price: number;
   photo: string;
   status: DoctorStatus;
